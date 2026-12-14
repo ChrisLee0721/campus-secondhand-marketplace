@@ -185,9 +185,6 @@ function changePassword(): never
     ]);
     Auth::refresh();
 
-    // Rotate the session id after a password change so old cookies stop working.
-    session_regenerate_id(true);
-
     Response::noContent();
 }
 

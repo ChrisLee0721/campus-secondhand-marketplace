@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Campus Market — System Architecture</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #f2eee5; color: #151515; }
+  body { width: 1600px; height: 1000px; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif; }
+  .page { width: 1600px; height: 1000px; padding: 42px 52px 34px; display: flex; flex-direction: column; background:
+      radial-gradient(circle at 95% 0%, rgba(0,0,0,.035), transparent 34%), #f2eee5; }
+  .mast { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #a9a398; padding-bottom: 16px; }
+  .kick { font-family: "Courier New", monospace; font-size: 14px; letter-spacing: .18em; text-transform: uppercase; }
+  .title { margin: 8px 0 0; font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 58px; line-height: 1; letter-spacing: -.02em; }
+  .sub { margin-top: 10px; font-size: 18px; color: #4c4840; }
+  .ids { text-align: right; font-family: "Courier New", monospace; font-size: 14px; line-height: 1.7; letter-spacing: .06em; }
+  .ids b { display: block; font-family: Georgia, serif; font-size: 26px; font-weight: 400; letter-spacing: .01em; margin-top: 4px; }
+  .grid { flex: 1; display: grid; grid-template-columns: 1fr 1.38fr 1fr; gap: 22px; margin-top: 24px; min-height: 0; }
+  .col { display: flex; flex-direction: column; min-height: 0; }
+  .colhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+  .num { font-family: "Courier New", monospace; font-size: 15px; color: #746f64; }
+  .colhead h2 { margin: 0; font-family: Georgia, serif; font-weight: 400; font-size: 27px; }
+  .card { background: #fbf9f4; border: 1px solid #c7c0b3; padding: 15px 17px; margin-bottom: 10px; }
+  .card.hot { background: #171717; color: #f8f4ea; border-color: #171717; }
+  .card h3 { margin: 0 0 5px; font-size: 16px; font-weight: 600; }
+  .card p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; color: #49443b; }
+  .card.hot p { color: #d6d0c3; }
+  code, .mono { font-family: "Courier New", monospace; font-size: 13px; }
+  .chip { display: inline-block; border: 1px solid #b8b1a4; padding: 3px 7px; margin: 3px 3px 0 0; font-family: "Courier New", monospace; font-size: 12px; background: #f2eee5; }
+  .flow { display: flex; justify-content: center; align-items: center; gap: 10px; font-family: "Courier New", monospace; font-size: 13px; color: #6b655a; margin: 1px 0 10px; }
+  .flow::before, .flow::after { content: ""; flex: 1; height: 1px; background: #c7c0b3; }
+  .stack { display: flex; flex-direction: column; }
+  .stack .card { position: relative; }
+  .stack .card:not(:last-child)::after { content: "↓"; position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); font-size: 16px; color: #8a8376; z-index: 2; }
+  .stack.gap .card:not(:last-child) { margin-bottom: 18px; }
+  .keyline { border-left: 3px solid #171717; padding-left: 12px; }
+  .foot { margin-top: 16px; border-top: 1px solid #a9a398; padding-top: 14px; display: flex; align-items: center; gap: 16px; font-size: 13px; }
+  .foot .label { font-family: "Courier New", monospace; font-size: 12px; letter-spacing: .12em; color: #746f64; white-space: nowrap; }
+  .path { font-family: "Courier New", monospace; font-size: 12.5px; line-height: 1.55; color: #2b2924; }
+  .pill { border: 1px solid #171717; padding: 5px 9px; font-family: "Courier New", monospace; font-size: 12px; white-space: nowrap; }
+  .bottom-note { margin-top: 8px; display: flex; justify-content: space-between; font-family: "Courier New", monospace; font-size: 11.5px; color: #746f64; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="mast">
+    <div>
+      <div class="kick">Campus Market / EME4172 / Current design</div>
+      <h1 class="title">System architecture</h1>
+      <div class="sub">Flight PHP 3 REST API · bearer-token authentication · MariaDB 10.11</div>
+    </div>
+    <div class="ids">STUDENT IDS<b>250718221 · 250220258</b></div>
+  </header>
+
+  <main class="grid">
+    <section class="col">
+      <div class="colhead"><span class="num">01</span><h2>Client</h2></div>
+      <div class="stack gap">
+        <div class="card">
+          <h3>Editorial portal</h3>
+          <p><code>public/index.html</code> — magazine-style entry page; links into the marketplace.</p>
+        </div>
+        <div class="card hot">
+          <h3>Single-page application</h3>
+          <p><code>public/market.html</code> + <code>public/assets/app.js</code></p>
+          <p>Hash router · view functions · client-side validation · cart badge · admin views.</p>
+        </div>
+        <div class="card">
+          <h3>API client <code>api()</code></h3>
+          <p>Sends JSON / multipart requests and adds <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+          <p>Token is kept in <code>localStorage</code> under <code>campus_market_token</code>.</p>
+        </div>
+        <div class="card keyline">
+          <h3>Visible on every page</h3>
+          <p>Fixed bottom bar: <b>Student IDs 250718221 · 250220258</b>. Every API URL also includes both IDs.</p>
+        </div>
+      </div>
+      <div class="flow" style="margin-top:auto">HTTPS · JSON</div>
+    </section>
+
+    <section class="col">
+      <div class="colhead"><span class="num">02</span><h2>Server</h2></div>
+      <div class="stack gap">
+        <div class="card">
+          <h3>Ubuntu 24.04 · Apache 2.4 · PHP 8.3</h3>
+          <p><code>.htaccess</code> rewrites <code>/api/...</code> to <code>public/api/index.php</code>; static files and uploads are served normally.</p>
+        </div>
+        <div class="card hot">
+          <h3>Flight router</h3>
+          <p><code>public/api/index.php</code> · Flight PHP 3.19.5 · <b>61 REST routes</b></p>
+          <p>Base prefix: <code>/api/250718221-250220258/v1</code></p>
+        </div>
+        <div class="card">
+          <h3>Bearer-token gate</h3>
+          <p><code>src/Auth/Auth.php</code> resolves <code>Authorization: Bearer …</code> against <code>auth_tokens</code>.</p>
+          <p>Missing / invalid / expired token → HTTP 401 (<code>missing_token</code>, <code>invalid_token</code>, <code>token_expired</code>). Admin-only route without role → HTTP 403.</p>
+        </div>
+        <div class="card">
+          <h3>Application layers</h3>
+          <p><code>src/Api/*</code> — Create, Read, Update, Delete controllers</p>
+          <p><code>src/Support/*</code> — Validate, Upload, Response</p>
+          <p><code>src/Models/*</code> — Order, Product, User, CartItem, Review, …</p>
+        </div>
+        <div class="card">
+          <h3>Transactions &amp; rules</h3>
+          <p><code>Order::checkout()</code> runs in a database transaction: prevent double-selling, compute 10% platform fee and 90% seller income, create pending order.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="col">
+      <div class="colhead"><span class="num">03</span><h2>Data</h2></div>
+      <div class="stack gap">
+        <div class="card">
+          <h3>MariaDB 10.11</h3>
+          <p>Database <code>online_marketplace</code> · 11 tables</p>
+          <div>
+            <span class="chip">users</span><span class="chip">auth_tokens</span><span class="chip">products</span>
+            <span class="chip">categories</span><span class="chip">cart</span><span class="chip">orders</span>
+            <span class="chip">reviews</span><span class="chip">product_comments</span><span class="chip">profile_comments</span>
+            <span class="chip">reports</span><span class="chip">_migrations</span>
+          </div>
+        </div>
+        <div class="card hot">
+          <h3>Token storage</h3>
+          <p>Login creates a 64-character random token. Only its SHA-256 hash is stored. Columns: <code>token_hash</code>, <code>expires_at</code>, <code>revoked_at</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Images</h3>
+          <p>Uploaded listing images are validated (MIME + <code>getimagesize</code>, max 5 MB), saved under <code>public/uploads</code> and mirrored to <code>products.image_blob</code>; served through the image endpoint.</p>
+        </div>
+        <div class="card keyline">
+          <h3>JSON envelope</h3>
+          <p>Success: <code>{ "data": …, "meta": … }</code><br>Error: <code>{ "error": { "code", "message", "details" } }</code></p>
+          <p>HTTP status and JSON error are returned together; see <code>src/Http/Response.php</code>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span class="label">REQUEST PATH</span>
+    <span class="path">view → api() → Flight route → Auth → controller → Model → PDO → MariaDB</span>
+    <span class="pill">password_hash / password_verify</span>
+    <span class="pill">token TTL 86,400 s</span>
+    <span class="pill">201 API checks passed</span>
+  </footer>
+  <div class="bottom-note"><span>Course brief: responsive HTML/CSS/JS · REST API with Flight PHP · MariaDB · bearer-token auth · deployed on Ubuntu + Apache</span><span>Student IDs in every API URL: /api/250718221-250220258/v1</span></div>
+</div>
+</body>
+</html>

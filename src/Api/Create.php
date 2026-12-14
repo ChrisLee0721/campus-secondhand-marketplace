@@ -50,9 +50,12 @@ function registerUser(): never
     ]);
 
     $user = User::find($id);
-    Auth::login($user);
+    $token = Auth::login($user);
 
-    Response::created(User::publicView($user, true), '/api/v1/250718221-250220258/users/' . $id);
+    Response::created(
+        Auth::tokenPayload($user, $token),
+        api_base_path() . '/users/' . $id
+    );
 }
 
 /** Publish a listing owned by the current user. */
@@ -110,7 +113,7 @@ function createProduct(): never
         'seller_id'   => (int) Auth::id(),
     ]);
 
-    Response::created(Product::view(Product::findDetailed($id)), '/api/v1/250718221-250220258/products/' . $id);
+    Response::created(Product::view(Product::findDetailed($id)), api_base_path() . '/products/' . $id);
 }
 
 /** Add a comment to a listing. */
@@ -187,7 +190,7 @@ function reportProduct(string $productId): never
         'details'     => isset($data['details']) ? trim((string) $data['details']) : null,
     ]);
 
-    Response::created(['id' => $id], '/api/v1/250718221-250220258/admin/reports/' . $id);
+    Response::created(['id' => $id], api_base_path() . '/admin/reports/' . $id);
 }
 
 /** Review a completed order. */
@@ -211,7 +214,7 @@ function createReview(string $orderId): never
     );
 
     $review = Review::findDetailed($id);
-    Response::created(Review::view($review), '/api/v1/250718221-250220258/orders/' . $orderId . '/review');
+    Response::created(Review::view($review), api_base_path() . '/orders/' . $orderId . '/review');
 }
 
 /** Add a listing to the cart. */
@@ -253,5 +256,5 @@ function createOrder(): never
     Response::created([
         'orders' => $result['orders'],
         'total'  => $result['total'],
-    ], '/api/v1/250718221-250220258/orders');
+    ], api_base_path() . '/orders');
 }

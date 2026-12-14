@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Campus Market — Demo Runbook</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --paper:#f2eee5; --ink:#151515; --muted:#6e685d; --rule:#bdb6a8; --card:#fbf9f4; --dark:#171717; --cream:#f6f1e7; --accent:#a33a2d; }
+  html, body { margin:0; padding:0; background:#cfcbc1; }
+  body { font-family:"Segoe UI", Arial, sans-serif; color:var(--ink); }
+  .page { width:11.69in; height:8.27in; background:var(--paper); position:relative; padding:.38in .45in .42in; display:flex; flex-direction:column; overflow:hidden; page-break-after:always; break-after:page; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .page:last-child { page-break-after:auto; break-after:auto; }
+  .head { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:1px solid var(--rule); padding-bottom:8px; margin-bottom:10px; }
+  .kicker { font-family:"Courier New", monospace; font-size:10px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
+  h1 { font-family:Georgia, "Times New Roman", serif; font-weight:400; font-size:34px; line-height:1; margin:5px 0 0; letter-spacing:-.02em; }
+  .ids { text-align:right; font-family:"Courier New", monospace; font-size:10px; line-height:1.5; color:var(--muted); }
+  .ids b { display:block; font-family:Georgia, serif; font-weight:400; font-size:22px; color:var(--ink); letter-spacing:.01em; }
+  .cols { display:grid; grid-template-columns:1.02fr 1.3fr; gap:.3in; flex:1; min-height:0; }
+  h2 { font-family:"Courier New", monospace; font-size:10px; letter-spacing:.12em; color:var(--muted); margin:0 0 7px; text-transform:uppercase; }
+  .box { border-top:3px solid var(--ink); padding-top:8px; margin-bottom:11px; }
+  .box p, .box li { font-size:10.5px; line-height:1.4; color:#4e493f; margin:0 0 4px; }
+  .box ul { margin:0; padding-left:16px; }
+  .box b { color:var(--ink); }
+  .checks { list-style:none; padding-left:0 !important; }
+  .checks li { position:relative; padding-left:17px; }
+  .checks li::before { content:"✓"; position:absolute; left:0; font-family:"Courier New", monospace; color:var(--ink); }
+  code, .mono { font-family:"Courier New", monospace; font-size:9.5px; }
+  .cmd { background:var(--dark); color:var(--cream); padding:9px 11px; font-family:"Courier New", monospace; font-size:9.5px; line-height:1.45; white-space:pre-wrap; margin:6px 0; }
+  .cmd .c { color:#9e9789; }
+  .who { background:var(--card); border:1px solid var(--rule); padding:7px 9px; margin-bottom:6px; }
+  .who b { font-family:Georgia, serif; font-weight:400; font-size:14px; display:block; }
+  .who span { font-family:"Courier New", monospace; font-size:9.3px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; }
+  .route th { text-align:left; font-family:"Courier New", monospace; font-size:8.7px; letter-spacing:.07em; color:var(--muted); font-weight:400; border-bottom:1px solid var(--rule); padding:4px 4px 4px 0; }
+  .route td { font-size:10px; line-height:1.35; border-bottom:1px solid #d8d1c5; padding:5px 4px 5px 0; vertical-align:top; color:#4e493f; }
+  .route td:first-child { font-family:"Courier New", monospace; font-size:9px; width:.42in; color:var(--muted); }
+  .route td b { color:var(--ink); display:block; font-size:10.3px; }
+  .route td code { font-size:9.1px; }
+  .callout { margin-top:7px; border-left:3px solid var(--ink); padding:3px 0 3px 9px; font-size:10px; line-height:1.4; color:#4e493f; }
+  .callout b { color:var(--ink); }
+  .twocol { display:grid; grid-template-columns:1fr 1fr; gap:.3in; flex:1; min-height:0; }
+  .qa { margin:0; }
+  .qa dt { font-size:10.3px; font-weight:700; color:var(--ink); margin-top:6px; }
+  .qa dd { font-size:9.9px; line-height:1.36; color:#4e493f; margin:2px 0 0; }
+  .mini { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin:7px 0; }
+  .metric { border:1px solid var(--rule); background:var(--card); padding:6px 8px; }
+  .metric b { display:block; font-family:Georgia, serif; font-weight:400; font-size:25px; line-height:1; }
+  .metric span { display:block; font-family:"Courier New", monospace; font-size:8.4px; color:var(--muted); margin-top:3px; }
+  .warn { border-left:3px solid var(--accent); padding:3px 0 3px 9px; font-size:9.8px; line-height:1.38; color:#4e493f; margin-top:7px; }
+  .foot { position:absolute; left:.45in; right:.45in; bottom:.18in; display:flex; justify-content:space-between; border-top:1px solid var(--rule); padding-top:5px; font-family:"Courier New", monospace; font-size:8.5px; color:var(--muted); letter-spacing:.04em; }
+  @page { size:A4 landscape; margin:0; }
+  @media print { html, body { background:var(--paper); } }
+</style>
+</head>
+<body>
+<main>
+
+  <section class="page">
+    <div class="head">
+      <div><div class="kicker">CAMPUS MARKET · EME4172 · PRESENTER CUE CARD</div><h1>Demo runbook</h1></div>
+      <div class="ids">STUDENT IDS<b>250718221 · 250220258</b></div>
+    </div>
+    <div class="cols">
+      <div>
+        <div class="box">
+          <h2>Before you start</h2>
+          <ul class="checks">
+            <li>VM running; open <b>http://192.168.125.128/</b> and confirm the bottom student-ID bar.</li>
+            <li>Use a fresh browser tab, logged out. Keep the report and slide deck ready on a second screen.</li>
+            <li>Terminal on VM:</li>
+          </ul>
+          <div class="cmd">cd /var/www/campus-market
+bash scripts/prepare_demo.sh</div>
+          <p>Expected last line: <b>Ready. Alice (id 2) has 1 cart item and 1 pending order.</b></p>
+          <p>The script resets the DB, creates the pending order for product <b>530</b>, and puts product <b>527</b> in Alice's cart.</p>
+        </div>
+        <div class="box">
+          <h2>Accounts and URLs</h2>
+          <div class="who"><b>Alice</b><span>alice@example.com / alice1234 — buyer</span></div>
+          <div class="who"><b>Admin</b><span>admin@example.com / admin1234 — admin console</span></div>
+          <div class="who"><b>Bob</b><span>bob@example.com / bob1234 — seller of both demo items</span></div>
+          <p class="mono">API: /api/250718221-250220258/v1</p>
+          <p class="mono">PHP 8.3 · MariaDB 10.11 · Flight 3.19.5</p>
+        </div>
+        <div class="box">
+          <h2>What to point at</h2>
+          <p><span class="mono">public/api/index.php</span> — Flight route table and <span class="mono">notFound</span>/<span class="mono">methodNotFound</span>.</p>
+          <p><span class="mono">src/Auth/Auth.php</span> — bearer parsing, SHA-256 lookup, expiry and revocation.</p>
+          <p><span class="mono">src/Models/Order.php</span> — checkout transaction, fee split, escrow.</p>
+          <p><span class="mono">public/assets/app.js</span> — <span class="mono">api()</span>, login token storage and 401 handling.</p>
+        </div>
+      </div>
+      <div>
+        <div class="box">
+          <h2>Three-minute route</h2>
+          <table class="route">
+            <thead><tr><th>Time</th><th>Do</th><th>Say / show</th></tr></thead>
+            <tbody>
+              <tr><td>0:00</td><td><b>Portal (01-home)</b></td><td>Point at the fixed bar: <code>EME4172 · Student Ids: 250718221 · 250220258</code>. Then click Market.</td></tr>
+              <tr><td>0:20</td><td><b>Market home (02)</b></td><td>Search, category, price and condition filters. The API base already contains the student IDs.</td></tr>
+              <tr><td>0:40</td><td><b>Log in</b></td><td>Use Alice. <code>POST /auth/login</code> returns <code>{user, token, token_type, expires_in}</code>; the SPA stores the token and sends <code>Authorization: Bearer</code>.</td></tr>
+              <tr><td>1:05</td><td><b>Product (09)</b></td><td>Open the Coursera listing. Show seller, comments, reviews and Add to cart. Mention server-side validation.</td></tr>
+              <tr><td>1:25</td><td><b>Cart (04)</b></td><td>One item, HK$300. Go to Checkout. Mention the DB transaction and that the product row cannot be sold twice.</td></tr>
+              <tr><td>1:45</td><td><b>Orders (05)</b></td><td>Show the pending order for the Vintage Film Camera. Explain: 10% fee, 90% seller income, escrow until confirmation.</td></tr>
+              <tr><td>2:05</td><td><b>Publish (06)</b></td><td>Show the form. Client checks price/category/title; the server repeats validation and checks the uploaded image type and size.</td></tr>
+              <tr><td>2:25</td><td><b>Account (07)</b></td><td>Show profile. Explain password hashing with <code>password_hash</code>/<code>password_verify</code>, token expiry (86,400 s), and logout revoking the token.</td></tr>
+              <tr><td>2:40</td><td><b>Admin (08)</b></td><td>Log out, log in as admin, open Admin. A normal user receives 403 <code>forbidden</code> on admin routes.</td></tr>
+            </tbody>
+          </table>
+          <div class="callout"><b>Close (3:00):</b> one sentence — “A Flight REST API with stateless bearer authentication and a transactional marketplace, deployed on Ubuntu + Apache.”</div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>STUDENT IDS · 250718221 · 250220258</span><span>Page 1 / 2 · Runbook</span></div>
+  </section>
+
+  <section class="page">
+    <div class="head">
+      <div><div class="kicker">CAMPUS MARKET · EME4172 · PRESENTER CUE CARD</div><h1>Questions &amp; recovery</h1></div>
+      <div class="ids">STUDENT IDS<b>250718221 · 250220258</b></div>
+    </div>
+    <div class="twocol">
+      <div>
+        <div class="box">
+          <h2>Likely questions</h2>
+          <dl class="qa">
+            <dt>Why Flight?</dt><dd>The brief requires a PHP framework for the REST API. Flight is a micro-framework, so the existing controller/model/PDO layering and JSON envelope remain, while routing, Composer autoloading and 404/405 handling come from Flight. The old <span class="mono">Router.php</span> is not wired in.</dd>
+            <dt>How does authentication work?</dt><dd><span class="mono">POST /auth/login</span> verifies the password, generates 32 random bytes (64 hex chars), stores only its SHA-256 in <span class="mono">auth_tokens</span>, and returns the plaintext token once. Protected routes require <span class="mono">Authorization: Bearer …</span>; <span class="mono">Auth::resolve()</span> rejects missing, invalid, expired or revoked tokens with 401, and non-admin roles with 403.</dd>
+            <dt>How do you stop double-selling?</dt><dd>Checkout runs in a transaction and performs <span class="mono">UPDATE products SET is_sold = 1 WHERE id = ? AND is_sold = 0</span>. If <span class="mono">rowCount() != 1</span> the code throws a 409 conflict. Payment locks the order row with <span class="mono">FOR UPDATE</span>.</dd>
+            <dt>What about validation and errors?</dt><dd>Client checks required fields and ranges; the server repeats everything with the chainable <span class="mono">Validate</span> helper. Bad input returns 422 with field details; malformed JSON 400; missing resources 404; conflicts 409; method errors 405. All responses use the same JSON envelope.</dd>
+            <dt>Why no CSRF token?</dt><dd>Credentials travel in the <span class="mono">Authorization</span> header, not an automatically attached cookie, so cross-site form requests cannot authenticate. The token is stored in <span class="mono">localStorage</span>; this is a known browser-side risk and a future improvement is an httpOnly cookie or refresh-token flow.</dd>
+            <dt>Where are images stored?</dt><dd>Uploads are checked with <span class="mono">finfo</span> and <span class="mono">getimagesize</span>, limited to 5 MB, saved under <span class="mono">public/uploads</span> and mirrored to <span class="mono">products.image_blob</span>; <span class="mono">GET /products/{id}/image</span> prefers the blob and falls back to the file.</dd>
+          </dl>
+        </div>
+        <div class="box">
+          <h2>Numbers to quote</h2>
+          <div class="mini">
+            <div class="metric"><b>201</b><span>API checks passed</span></div>
+            <div class="metric"><b>61</b><span>Flight routes</span></div>
+            <div class="metric"><b>11</b><span>MariaDB tables</span></div>
+            <div class="metric"><b>86,400</b><span>token TTL (s)</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="box">
+          <h2>If something goes wrong</h2>
+          <p><b>API returns JSON 404</b> — check that the URL contains <span class="mono">/api/250718221-250220258/v1</span> and that Apache rewrite is on. The deployed doc root is <span class="mono">/var/www/campus-market/public</span>.</p>
+          <p><b>500 dependencies_missing</b> — <span class="mono">vendor/autoload.php</span> missing. Run <span class="mono">composer install --no-dev</span> in the project root.</p>
+          <p><b>401 from curl</b> — login first and send <span class="mono">-H "Authorization: Bearer $TOKEN"</span>. Expired tokens must be reissued by logging in again.</p>
+          <p><b>Demo data wrong</b> — rerun the reset script. It is safe to run repeatedly and restores the screenshot state.</p>
+        </div>
+        <div class="box">
+          <h2>Reset and test commands (on VM)</h2>
+          <div class="cmd">cd /var/www/campus-market
+bash scripts/prepare_demo.sh</div>
+          <div class="cmd"><span class="c"># full API regression (www-data needs upload access)</span>
+echo chris | sudo -S -u www-data env DB_PASSWORD=123456 \
+  bash tests/api_test.sh 80
+<span class="c"># after tests, restore the demo state again</span>
+bash scripts/prepare_demo.sh</div>
+          <p>Final test result: <b>201 passed, 0 failed</b>. The reset script leaves Alice with one cart item and one pending order.</p>
+        </div>
+        <div class="warn"><b>Deployment note:</b> local VM is used for development and recording. The brief asks for deployment on the provided Ubuntu Server + Apache; if a course server is supplied, repeat the Apache / PHP / MariaDB steps from README and point the demo URL there.</div>
+        <div class="box">
+          <h2>Demo files</h2>
+          <p><span class="mono">docs/presentation.html</span> and <span class="mono">docs/Presentation_Slides.pdf</span> — 9-slide deck.</p>
+          <p><span class="mono">docs/screenshots/01–09</span> — report screenshots; <span class="mono">10-architecture.png</span> — architecture diagram.</p>
+          <p><span class="mono">docs/DEMO_VIDEO_SCRIPT.md</span> — 3-minute recording plan.</p>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>STUDENT IDS · 250718221 · 250220258</span><span>Page 2 / 2 · Runbook</span></div>
+  </section>
+
+</main>
+<script>
+  const p = new URLSearchParams(location.search);
+  if (p.has('page')) {
+    const n = Number(p.get('page'));
+    document.querySelectorAll('.page').forEach((el, i) => { if (i !== n) el.style.display = 'none'; });
+  }
+</script>
+</body>
+</html>

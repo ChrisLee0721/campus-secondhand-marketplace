@@ -13,7 +13,7 @@ final class Request
 {
     private ?array $body = null;
 
-    /** @var array<string,mixed> Route parameters, filled in by the Router */
+    /** @var array<string,mixed> Route parameters parsed from the request path */
     public array $routeParams = [];
 
     public function method(): string

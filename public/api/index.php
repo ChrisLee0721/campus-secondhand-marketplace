@@ -1,11 +1,15 @@
 <?php
 /**
- * RESTful API front controller — the single entry point.
+ * RESTful API front controller built with the Flight PHP framework.
  *
- * Every /api/v1/250718221-250220258/* request lands here. This file holds no business logic: it
- * only maps a method plus a path to one named function in src/Api/.
+ * Every endpoint lives under /api/250718221-250220258/v1, so both group
+ * members' full student IDs appear in every API URL. This file holds no
+ * business logic: it maps HTTP method + path to the named handler functions
+ * in src/Api/, exactly as before, but routing is now performed by Flight.
  */
 declare(strict_types=1);
+
+use App\Http\Response;
 
 require dirname(__DIR__, 2) . '/src/bootstrap.php';
 require dirname(__DIR__, 2) . '/src/Api/helpers.php';
@@ -14,18 +18,28 @@ require dirname(__DIR__, 2) . '/src/Api/Read.php';
 require dirname(__DIR__, 2) . '/src/Api/Update.php';
 require dirname(__DIR__, 2) . '/src/Api/Delete.php';
 
-use App\Http\Request;
-use App\Http\Router;
+$autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
+if (!is_file($autoload)) {
+    Response::error(
+        500,
+        'dependencies_missing',
+        'Composer dependencies are not installed. Run "composer install" in the project root.'
+    );
+}
+require $autoload;
 
 $request = api_request();
+$base = api_base_path();
 
 // CORS is only opened in debug mode, where the front end may run on another port.
+// Authorization is listed explicitly because bearer tokens are sent in a header.
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 if ($origin !== '' && (bool) config('debug')) {
     header('Access-Control-Allow-Origin: ' . $origin);
     header('Access-Control-Allow-Credentials: true');
     header('Access-Control-Allow-Methods: GET, POST, PATCH, PUT, DELETE, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type, X-Requested-With');
+    header('Access-Control-Allow-Headers: Content-Type, X-Requested-With, Authorization');
+    header('Access-Control-Expose-Headers: Location');
 }
 
 // Preflight requests are answered before routing.
@@ -34,83 +48,113 @@ if ($request->method() === 'OPTIONS') {
     exit;
 }
 
-$router = new Router('/api/v1/250718221-250220258');
+// Let the existing JSON exception handler in bootstrap.php format every error.
+Flight::set('flight.handle_errors', false);
+Flight::set('flight.log_errors', false);
+
+// JSON 404 and 405 responses instead of Flight's default HTML pages.
+Flight::map('notFound', static function (): void {
+    Response::error(404, 'not_found', 'Endpoint not found');
+});
+Flight::map('methodNotFound', static function ($route): void {
+    $allowed = isset($route->methods) && is_array($route->methods) ? implode(', ', $route->methods) : '';
+    if ($allowed !== '' && !headers_sent()) {
+        header('Allow: ' . $allowed);
+    }
+    Response::error(405, 'method_not_allowed', 'Method not allowed for this endpoint');
+});
+
+// Flight's Request removes the front-controller directory (for example /api)
+// from REQUEST_URI before matching. Register routes relative to that directory
+// so the browser still sees /api/250718221-250220258/v1/... while Flight matches
+// /250718221-250220258/v1/...
+$routeBase = $base;
+$scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+if ($scriptDir !== '/' && $scriptDir !== '.' && strpos($routeBase, $scriptDir) === 0) {
+    $routeBase = substr($routeBase, strlen($scriptDir));
+}
+
+/** Register one Flight route under the student-ID API prefix. */
+$route = static function (string $method, string $path, string $handler) use ($routeBase): void {
+    Flight::route($method . ' ' . $routeBase . $path, $handler);
+};
 
 // ---------- Health ----------
-$router->get('/health', 'healthCheck');
+$route('GET', '/health', 'healthCheck');
 
 // ---------- Auth and account ----------
-$router->post('/auth/register', 'registerUser');
-$router->post('/auth/login', 'login');
-$router->post('/auth/forgot-password', 'requestPasswordReset');
-$router->post('/auth/reset-password', 'resetPassword');
-$router->post('/auth/logout', 'logout');
-$router->get('/auth/me', 'me');
-$router->patch('/account', 'updateAccount');
-$router->post('/account/password', 'changePassword');
-$router->post('/account/avatar', 'updateAvatar');
+$route('POST', '/auth/register', 'registerUser');
+$route('POST', '/auth/login', 'login');
+$route('POST', '/auth/forgot-password', 'requestPasswordReset');
+$route('POST', '/auth/reset-password', 'resetPassword');
+$route('POST', '/auth/logout', 'logout');
+$route('GET', '/auth/me', 'me');
+$route('PATCH', '/account', 'updateAccount');
+$route('POST', '/account/password', 'changePassword');
+$route('POST', '/account/avatar', 'updateAvatar');
 
 // ---------- Site stats ----------
-$router->get('/stats', 'getStats');
+$route('GET', '/stats', 'getStats');
 
 // ---------- Products ----------
-$router->get('/categories', 'listCategories');
-$router->get('/products/mine', 'listMyProducts');
-$router->get('/products', 'listProducts');
-$router->post('/products', 'createProduct');
-$router->post('/products/{id}/report', 'reportProduct');
-$router->get('/products/{id}/reviews', 'listProductReviews');
-$router->get('/products/{id}/comments', 'listProductComments');
-$router->post('/products/{id}/comments', 'createProductComment');
-$router->delete('/products/{id}/comments/{commentId}', 'deleteProductComment');
-$router->get('/products/{id}/image', 'readProductImage');
-$router->get('/products/{id}/ebay-price', 'getEbayPrice');
-$router->get('/products/{id}', 'readProduct');
-$router->patch('/products/{id}', 'updateProduct');
-$router->put('/products/{id}', 'updateProduct');
-$router->post('/products/{id}', 'updateProduct');
-$router->delete('/products/{id}', 'deleteProduct');
+// Register concrete paths before /products/@id so they are not captured as an id.
+$route('GET', '/categories', 'listCategories');
+$route('GET', '/products/mine', 'listMyProducts');
+$route('GET', '/products', 'listProducts');
+$route('POST', '/products', 'createProduct');
+$route('POST', '/products/@id/report', 'reportProduct');
+$route('GET', '/products/@id/reviews', 'listProductReviews');
+$route('GET', '/products/@id/comments', 'listProductComments');
+$route('POST', '/products/@id/comments', 'createProductComment');
+$route('DELETE', '/products/@id/comments/@commentId', 'deleteProductComment');
+$route('GET', '/products/@id/image', 'readProductImage');
+$route('GET', '/products/@id/ebay-price', 'getEbayPrice');
+$route('GET', '/products/@id', 'readProduct');
+$route('PATCH', '/products/@id', 'updateProduct');
+$route('PUT', '/products/@id', 'updateProduct');
+$route('POST', '/products/@id', 'updateProduct');
+$route('DELETE', '/products/@id', 'deleteProduct');
 
 // ---------- Users ----------
-$router->get('/users/{id}/reviews', 'listSellerReviews');
-$router->get('/users/{id}/comments', 'listProfileComments');
-$router->post('/users/{id}/comments', 'createProfileComment');
-$router->delete('/users/{id}/comments/{commentId}', 'deleteProfileComment');
-$router->post('/users/withdraw', 'withdrawFunds');
-$router->get('/users/{id}', 'readUser');
+$route('GET', '/users/@id/reviews', 'listSellerReviews');
+$route('GET', '/users/@id/comments', 'listProfileComments');
+$route('POST', '/users/@id/comments', 'createProfileComment');
+$route('DELETE', '/users/@id/comments/@commentId', 'deleteProfileComment');
+$route('POST', '/users/withdraw', 'withdrawFunds');
+$route('GET', '/users/@id', 'readUser');
 
 // ---------- Admin ----------
-$router->get('/admin/users', 'adminListUsers');
-$router->patch('/admin/users/{id}', 'adminUpdateUser');
-$router->get('/admin/products', 'adminListProducts');
-$router->patch('/admin/products/{id}', 'adminUpdateProduct');
-$router->delete('/admin/products/{id}', 'adminDeleteProduct');
-$router->get('/admin/orders', 'adminListOrders');
-$router->post('/admin/orders/{id}/release', 'adminReleaseOrder');
-$router->post('/admin/orders/{id}/refund', 'adminRefundOrder');
-$router->get('/admin/reports', 'adminListReports');
-$router->patch('/admin/reports/{id}', 'adminUpdateReport');
-$router->get('/admin/reviews', 'adminListReviews');
-$router->patch('/admin/reviews/{id}', 'adminUpdateReview');
-$router->get('/admin/product-comments', 'adminListProductComments');
-$router->patch('/admin/product-comments/{id}', 'adminUpdateProductComment');
-$router->get('/admin/profile-comments', 'adminListProfileComments');
-$router->patch('/admin/profile-comments/{id}', 'adminUpdateProfileComment');
+$route('GET', '/admin/users', 'adminListUsers');
+$route('PATCH', '/admin/users/@id', 'adminUpdateUser');
+$route('GET', '/admin/products', 'adminListProducts');
+$route('PATCH', '/admin/products/@id', 'adminUpdateProduct');
+$route('DELETE', '/admin/products/@id', 'adminDeleteProduct');
+$route('GET', '/admin/orders', 'adminListOrders');
+$route('POST', '/admin/orders/@id/release', 'adminReleaseOrder');
+$route('POST', '/admin/orders/@id/refund', 'adminRefundOrder');
+$route('GET', '/admin/reports', 'adminListReports');
+$route('PATCH', '/admin/reports/@id', 'adminUpdateReport');
+$route('GET', '/admin/reviews', 'adminListReviews');
+$route('PATCH', '/admin/reviews/@id', 'adminUpdateReview');
+$route('GET', '/admin/product-comments', 'adminListProductComments');
+$route('PATCH', '/admin/product-comments/@id', 'adminUpdateProductComment');
+$route('GET', '/admin/profile-comments', 'adminListProfileComments');
+$route('PATCH', '/admin/profile-comments/@id', 'adminUpdateProfileComment');
 
 // ---------- Cart ----------
-$router->get('/cart', 'listCart');
-$router->post('/cart', 'addCartItem');
-$router->delete('/cart', 'clearCart');
-$router->delete('/cart/{id}', 'removeCartItem');
+$route('GET', '/cart', 'listCart');
+$route('POST', '/cart', 'addCartItem');
+$route('DELETE', '/cart', 'clearCart');
+$route('DELETE', '/cart/@id', 'removeCartItem');
 
 // ---------- Orders ----------
-$router->get('/orders', 'listOrders');
-$router->post('/orders', 'createOrder');
-$router->get('/orders/{id}', 'readOrder');
-$router->patch('/orders/{id}', 'updateOrderStatus');
-$router->post('/orders/{id}/pay', 'payOrder');
-$router->post('/orders/{id}/confirm', 'confirmOrder');
-$router->post('/orders/{id}/review', 'createReview');
-$router->post('/reviews/{id}/reply', 'replyToReview');
+$route('GET', '/orders', 'listOrders');
+$route('POST', '/orders', 'createOrder');
+$route('GET', '/orders/@id', 'readOrder');
+$route('PATCH', '/orders/@id', 'updateOrderStatus');
+$route('POST', '/orders/@id/pay', 'payOrder');
+$route('POST', '/orders/@id/confirm', 'confirmOrder');
+$route('POST', '/orders/@id/review', 'createReview');
+$route('POST', '/reviews/@id/reply', 'replyToReview');
 
-$router->dispatch($request->method(), $request->path());
+Flight::start();

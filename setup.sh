@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  Campus Market — WSL deployment and reset script
+#  Campus Market — local Ubuntu/WSL development helper
 #
 #  Usage (inside WSL Ubuntu):
 #      bash setup.sh            # fresh install (drops the existing database)
@@ -9,13 +9,13 @@
 #  What this script does:
 #    1. install PHP 8.3 and MariaDB (skipped when already present)
 #    2. switch MariaDB root to password auth (Ubuntu ships unix_socket, which PHP cannot use)
-#    3. copy the project from /mnt/f to ~/Server (ext4, far faster than the 9p mount)
+#    3. copy the project to ~/Server and install Composer dependencies (Flight PHP)
 #    4. create the online_marketplace database and run migrations/*.sql
-#    5. start the PHP built-in server
+#    5. start the PHP built-in server (for Apache deployment see README)
 # ============================================================
 set -euo pipefail
 
-SRC="/mnt/f/Desktop/Server"
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DST="$HOME/Server"
 DB="online_marketplace"
 MYSQL_ROOT_PW="${MYSQL_ROOT_PW:-123456}"  # demo default password, also documented in the README
@@ -40,7 +40,7 @@ if command -v php >/dev/null && { command -v mariadbd >/dev/null || command -v m
 else
     export DEBIAN_FRONTEND=noninteractive
     sudo apt-get update -qq
-    sudo apt-get install -y -qq php-cli php-mysql php-mbstring mariadb-server
+    sudo apt-get install -y -qq php-cli php-mysql php-mbstring php-xml php-curl php-gd php-zip unzip composer mariadb-server
 fi
 
 MYSQL_CLIENT="$(command -v mariadb || command -v mysql || true)"
@@ -89,6 +89,7 @@ mkdir -p "$DST"
 sudo rm -rf "$DST/app" "$DST/src" "$DST/public" "$DST/config" "$DST/migrations"
 cp -r "$SRC/." "$DST/"
 mkdir -p "$DST/public/uploads"
+composer install --no-dev --working-dir="$DST" --no-interaction --quiet || { err "composer install failed"; exit 1; }
 
 # Write the database password into the git-ignored local config so it is never committed
 php -r 'file_put_contents($argv[1], "<?php\n\ndeclare(strict_types=1);\n\nreturn [\"db\" => [\"password\" => " . var_export($argv[2], true) . "]];\n");' "$DST/config/config.local.php" "$MYSQL_ROOT_PW"
@@ -107,18 +108,13 @@ else
         # the repository ships a full demo dataset (111 listings, 3 accounts, comments)
         $M "$DB" < "$DST/database/online_marketplace.sql" 2>/dev/null
         ok "imported database/online_marketplace.sql"
+        $M "$DB" < "$DST/migrations/024_auth_tokens.sql" 2>/dev/null
+        ok "ran 024_auth_tokens.sql"
     else
         for f in "$DST"/migrations/*.sql; do
             $M "$DB" < "$f" 2>/dev/null
             ok "ran $(basename "$f")"
         done
-
-        # without a full dump, try migrating the legacy db_01 database (skipped when absent)
-        if php "$DST/migrations/migrate_legacy.php" 2>&1 | sed 's/^/    /'; then
-            ok "legacy migration finished (or nothing to migrate)"
-        else
-            err "legacy migration failed (the new database is still usable)"
-        fi
     fi
 fi
 
@@ -144,16 +140,16 @@ fi
 
 # smoke test
 say "smoke test"
-HEALTH=$(curl -sS "http://127.0.0.1:${PORT}/api/v1/250718221-250220258/health" 2>/dev/null || echo '{}')
+HEALTH=$(curl -sS "http://127.0.0.1:${PORT}/api/250718221-250220258/v1/health" 2>/dev/null || echo '{}')
 if echo "$HEALTH" | grep -q '"status":"ok"'; then
-    ok "GET /api/v1/250718221-250220258/health → ok"
+    ok "GET /api/250718221-250220258/v1/health → ok"
 else
     err "health check failed: $HEALTH"; exit 1
 fi
 
-PRODUCTS=$(curl -sS "http://127.0.0.1:${PORT}/api/v1/250718221-250220258/products?per_page=1" 2>/dev/null)
+PRODUCTS=$(curl -sS "http://127.0.0.1:${PORT}/api/250718221-250220258/v1/products?per_page=1" 2>/dev/null)
 TOTAL=$(echo "$PRODUCTS" | grep -oE '"total":[0-9]+' | head -1 | cut -d: -f2)
-ok "GET /api/v1/250718221-250220258/products → total=${TOTAL:-?}"
+ok "GET /api/250718221-250220258/v1/products → total=${TOTAL:-?}"
 
 cat <<EOF
 
@@ -162,7 +158,7 @@ cat <<EOF
 ============================================================
 
   Front end     http://localhost:${PORT}/
-  API           http://localhost:${PORT}/api/v1/250718221-250220258/health
+  API           http://localhost:${PORT}/api/250718221-250220258/v1/health
 
   Demo accounts (see migrations/002_seed.sql)
       admin@example.com / admin1234

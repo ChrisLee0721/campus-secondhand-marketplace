@@ -4,7 +4,7 @@
 #  Point DocumentRoot at public/ and both entry points work:
 #      /            → index.html   (the archive portal)
 #      /market      → market.html  (the market single page app)
-#      /api/v1/250718221-250220258/xxx  → api/index.php
+#      /api/250718221-250220258/v1/xxx → api/index.php (Flight REST API)
 #      /assets/*    → static files
 #
 #  If the app lives in a subdirectory (for example http://host/Server/),
@@ -13,6 +13,11 @@
 
 Options -Indexes -MultiViews
 DirectoryIndex index.html index.php
+
+# Apache 2.4.13+: pass "Authorization: Bearer <token>" through to PHP.
+# Without this the header is dropped by CGI/FastCGI and every protected request
+# would look like it had no token.
+CGIPassAuth On
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
@@ -39,11 +44,6 @@ DirectoryIndex index.html index.php
 <FilesMatch "\.(sql|md|json|lock|ini|log|sh)$">
     Require all denied
 </FilesMatch>
-
-# No script execution inside the upload directory.
-<IfModule mod_php.c>
-    php_flag engine off
-</IfModule>
 
 # Baseline security headers.
 <IfModule mod_headers.c>

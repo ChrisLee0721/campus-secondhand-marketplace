@@ -17,6 +17,15 @@ function api_request(): Request
     return $request ??= new Request();
 }
 
+/**
+ * Base path of every API endpoint.
+ * It contains both group members' full student IDs, as required by the brief.
+ */
+function api_base_path(): string
+{
+    return '/api/250718221-250220258/v1';
+}
+
 /**  */
 function api_pagination(array $result): array
 {

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Campus Market — EME4172 Presentation</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --paper: #f2eee5; --ink: #151515; --muted: #6e685d; --rule: #bdb6a8;
+    --card: #fbf9f4; --dark: #171717; --cream: #f6f1e7; --accent: #a33a2d;
+  }
+  html, body { margin: 0; padding: 0; background: #cfcbc1; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); }
+  .deck { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 0; }
+  .slide {
+    width: 13.333in; height: 7.5in; background: var(--paper); position: relative;
+    overflow: hidden; page-break-after: always; break-after: page;
+    padding: 0.5in 0.72in 0.5in; display: flex; flex-direction: column;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .slide.dark { background: var(--dark); color: var(--cream); }
+  .sl-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin-bottom: 20px; }
+  .dark .sl-head { border-color: #4b4740; }
+  .kicker { font-family: "Courier New", monospace; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .dark .kicker { color: #b8b1a3; }
+  .sl-title { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 42px; line-height: 1.05; margin: 6px 0 0; letter-spacing: -.02em; }
+  .sl-no { font-family: "Courier New", monospace; font-size: 12px; color: var(--muted); letter-spacing: .1em; }
+  .dark .sl-no { color: #b8b1a3; }
+  .sl-foot { position: absolute; left: .72in; right: .72in; bottom: .22in; display: flex; justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 8px; font-family: "Courier New", monospace; font-size: 10.5px; color: var(--muted); letter-spacing: .05em; }
+  .dark .sl-foot { border-color: #4b4740; color: #b8b1a3; }
+  .content { flex: 1; min-height: 0; }
+  .cover { padding: 0.55in 0.72in 0.55in; justify-content: space-between; }
+  .cover-top, .cover-foot { display: flex; justify-content: space-between; align-items: flex-end; font-family: "Courier New", monospace; font-size: 12px; letter-spacing: .09em; color: #c9c1b2; }
+  .cover-main { margin-top: 20px; }
+  .cover .kicker { color: #b5ad9e; font-size: 13px; margin-bottom: 16px; }
+  .cover h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 116px; line-height: .82; letter-spacing: -.045em; margin: 0; color: #f6f1e7; }
+  .cover-sub { margin-top: 26px; font-family: Georgia, serif; font-size: 25px; line-height: 1.25; color: #cfc7b8; }
+  .cover-foot b { display: block; font-family: Georgia, serif; font-size: 29px; font-weight: 400; letter-spacing: .02em; color: #f6f1e7; margin-top: 5px; }
+  .cover-foot { font-size: 12px; line-height: 1.6; }
+  .cover-ids { text-align: right; }
+  .shots { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 16px; }
+  figure { margin: 0; }
+  .shot-card { background: var(--card); border: 1px solid var(--rule); padding: 8px; height: 100%; }
+  .shot-card img { display: block; width: 100%; height: 278px; object-fit: cover; object-position: top center; border: 1px solid #d9d3c7; }
+  figcaption { font-size: 11.5px; color: var(--muted); padding-top: 7px; line-height: 1.3; }
+  .shot-card figcaption b { display: block; color: var(--ink); font-size: 13px; margin-bottom: 2px; }
+  .featureline { margin-top: 22px; display: flex; gap: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .featureline div { flex: 1; padding: 12px 10px; border-right: 1px solid var(--rule); font-size: 12px; line-height: 1.35; color: var(--muted); }
+  .featureline div:last-child { border-right: 0; }
+  .featureline b { display: block; color: var(--ink); font-size: 12.5px; }
+  .chain { display: flex; align-items: stretch; gap: 10px; margin-bottom: 22px; }
+  .node { flex: 1; border: 1px solid var(--rule); background: var(--card); padding: 13px 14px; min-height: 92px; display: flex; flex-direction: column; justify-content: center; }
+  .node.hot { background: var(--dark); color: var(--cream); border-color: var(--dark); }
+  .node b { font-size: 15px; display: block; margin-bottom: 4px; }
+  .node small { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+  .node.hot small { color: #c9c1b2; }
+  .arrow { align-self: center; font-family: "Courier New", monospace; color: #938c7f; font-size: 20px; }
+  .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .info { border-top: 3px solid var(--ink); padding-top: 11px; }
+  .info h3 { font-family: Georgia, serif; font-size: 20px; font-weight: 400; margin: 0 0 7px; }
+  .info p, .info li { font-size: 12.5px; line-height: 1.45; color: #4e493f; margin: 0 0 6px; }
+  .info ul { margin: 0; padding-left: 16px; }
+  .mono { font-family: "Courier New", monospace; font-size: 12px; }
+  .rule-big { height: 3px; background: var(--ink); margin: 0 0 14px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1.05fr; gap: 24px; height: 100%; }
+  .tablegrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .tbox { background: var(--card); border: 1px solid var(--rule); padding: 11px 13px; }
+  .tbox b { font-family: Georgia, serif; font-weight: 400; font-size: 17px; display: block; margin-bottom: 5px; }
+  .tbox span { font-family: "Courier New", monospace; font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .code { background: var(--dark); color: #efe8da; padding: 18px 20px; font-family: "Courier New", monospace; font-size: 12px; line-height: 1.55; white-space: pre; overflow: hidden; }
+  .code .c { color: #9e9789; }
+  .code .k { color: #f0b7a8; }
+  .code .g { color: #b8d6a8; }
+  .code-title { display: flex; justify-content: space-between; font-family: "Courier New", monospace; font-size: 11px; color: var(--muted); margin: 12px 0 6px; letter-spacing: .04em; }
+  .callout { margin-top: 14px; border-left: 3px solid var(--ink); padding: 4px 0 4px 13px; font-size: 12.5px; color: #4e493f; line-height: 1.45; }
+  .callout b { color: var(--ink); }
+  .endpoint { display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid #d8d1c5; padding: 7px 0; }
+  .endpoint .verb { width: 48px; font-family: "Courier New", monospace; font-size: 11px; font-weight: 700; color: var(--accent); }
+  .endpoint .url { font-family: "Courier New", monospace; font-size: 12px; }
+  .endpoint .note { margin-left: auto; font-size: 11px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .chip { font-family: "Courier New", monospace; font-size: 11px; border: 1px solid var(--rule); background: var(--card); padding: 4px 7px; }
+  .chip.dark { background: var(--dark); color: var(--cream); border-color: var(--dark); }
+  .env { background: var(--dark); color: #efe8da; padding: 16px 18px; font-family: "Courier New", monospace; font-size: 11.5px; line-height: 1.6; white-space: pre; }
+  .env .ok { color: #b8d6a8; }
+  .env .bad { color: #f0b7a8; }
+  .steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 24px; }
+  .step { display: grid; grid-template-columns: 32px 1fr; gap: 10px; border-bottom: 1px solid #d8d1c5; padding: 8px 0; }
+  .step .n { font-family: "Courier New", monospace; color: var(--muted); font-size: 12px; padding-top: 2px; }
+  .step b { font-size: 13px; display: block; margin-bottom: 2px; }
+  .step span { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+  .step span code { font-family: "Courier New", monospace; font-size: 10.5px; }
+  .metrics { display: flex; gap: 12px; margin-bottom: 18px; }
+  .metric { flex: 1; border: 1px solid var(--rule); background: var(--card); padding: 13px 14px; }
+  .metric b { display: block; font-family: Georgia, serif; font-size: 36px; font-weight: 400; line-height: 1; }
+  .metric span { display: block; margin-top: 6px; font-family: "Courier New", monospace; font-size: 10.5px; color: var(--muted); letter-spacing: .03em; }
+  .checklist { list-style: none; padding: 0; margin: 0; }
+  .checklist li { font-size: 12px; line-height: 1.4; padding: 5px 0 5px 22px; position: relative; border-bottom: 1px solid #d8d1c5; color: #4e493f; }
+  .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--ink); font-family: "Courier New", monospace; }
+  .dark .checklist li { color: #d7d0c2; border-color: #3d3932; }
+  .dark .checklist li::before { color: #f0b7a8; }
+  .closing { justify-content: space-between; }
+  .closing h1 { font-family: Georgia, serif; font-weight: 400; font-size: 72px; line-height: 1; letter-spacing: -.03em; margin: 0; }
+  .closing .tag { font-family: Georgia, serif; font-size: 25px; color: #cfc7b8; margin-top: 14px; line-height: 1.3; }
+  .closing .points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 34px; border-top: 1px solid #4b4740; padding-top: 18px; }
+  .closing .points b { display: block; font-size: 13px; margin-bottom: 4px; }
+  .closing .points span { font-size: 11.5px; color: #b8b1a3; line-height: 1.4; }
+  .closing .thanks { font-family: Georgia, serif; font-size: 22px; color: #e2dacb; }
+  .two-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .list-h { font-family: "Courier New", monospace; font-size: 11px; letter-spacing: .1em; color: var(--muted); margin-bottom: 8px; }
+  .list-h.dark { color: var(--cream); }
+  .two-lists .darkbox { background: var(--dark); color: var(--cream); padding: 16px 18px; }
+  .two-lists .darkbox p { font-size: 12.5px; line-height: 1.5; color: #d7d0c2; margin: 0; }
+  @page { size: 13.333in 7.5in; margin: 0; }
+  @media print { html, body { background: var(--paper); } .deck { gap: 0; } .slide { margin: 0; } }
+</style>
+</head>
+<body>
+<div class="deck">
+
+  <section class="slide dark cover">
+    <div class="cover-top"><span>EME4172 · SERVER INSTALLATION AND PROGRAMMING</span><span>EA MINI PROJECT · 2026/27</span></div>
+    <div class="cover-main">
+      <div class="kicker">A CAMPUS SECOND-HAND MARKETPLACE</div>
+      <h1>Campus<br>Market</h1>
+      <div class="cover-sub">What you no longer need,<br>someone else is looking for.</div>
+    </div>
+    <div class="cover-foot">
+      <div>LEE Lap Yuen · Lau Chun Lam · EG114403/2<br>Flight PHP 3 · MariaDB 10.11 · Bearer tokens<br>Ubuntu 24.04 · Apache 2.4 · PHP 8.3</div>
+      <div class="cover-ids">STUDENT IDS<b>250718221 · 250220258</b></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="sl-head"><div><div class="kicker">CAMPUS MARKET / EME4172</div><h2 class="sl-title">What we built</h2></div><div class="sl-no">01 / 08</div></div>
+    <div class="content">
+      <div class="shots">
+        <figure class="shot-card"><img src="screenshots/02-market-home.png" alt="Market home page"><figcaption><b>Browse and search</b>141 active listings, category filters, price and condition controls.</figcaption></figure>
+        <figure class="shot-card"><img src="screenshots/09-product.png" alt="Product detail"><figcaption><b>Product detail</b>Seller info, comments, reviews, add-to-cart and report controls.</figcaption></figure>
+        <figure class="shot-card"><img src="screenshots/04-cart.png" alt="Shopping cart"><figcaption><b>Cart and checkout</b>A transactional order flow with escrow-backed payment.</figcaption></figure>
+      </div>
+      <div class="featureline">
+        <div><b>Editorial portal</b>Magazine-style public entry page.</div>
+        <div><b>SPA frontend</b>Hash routes and no build step.</div>
+        <div><b>Marketplace</b>Cart, escrow orders, reviews, comments.</div>
+        <div><b>Admin console</b>Users, products, reports, refunds.</div>
+      </div>
+    </div>
+    <div class="sl-foot"><span>STUDENT IDS · 250718221 · 250220258</span><span>Student ID bar is fixed on every page</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="sl-head"><div><div class="kicker">DESIGN</div><h2 class="sl-title">Architecture at a glance</h2></div><div class="sl-no">02 / 08</div></div>
+    <div class="content">
+      <div class="chain">
+        <div class="node"><b>Browser</b><small>portal + SPA<br>HTML · CSS · vanilla JS</small></div>
+        <div class="arrow">→</div>
+        <div class="node hot"><b>Apache + Flight</b><small>.htaccess rewrite<br>61 REST routes</small></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>Application</b><small>Auth · controllers<br>Validate · Upload</small></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>Models</b><small>PDO queries<br>transactions</small></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>MariaDB</b><small>online_marketplace<br>11 tables</small></div>
+      </div>
+      <div class="cols3">
+        <div class="info"><h3>Client</h3><p><span class="mono">public/index.html</span> is the editorial portal; <span class="mono">public/market.html</span> plus <span class="mono">public/assets/app.js</span> is the SPA.</p><p>The <span class="mono">api()</span> helper adds <span class="mono">Authorization: Bearer …</span> and renders success or failure feedback.</p></div>
+        <div class="info"><h3>Server</h3><p><span class="mono">public/api/index.php</span> registers Flight routes under <span class="mono">/api/250718221-250220258/v1</span>.</p><p>Controllers in <span class="mono">src/Api/</span> call models; cross-cutting helpers live in <span class="mono">src/Auth/</span>, <span class="mono">src/Support/</span> and <span class="mono">src/Http/</span>.</p></div>
+        <div class="info"><h3>Data</h3><p>MariaDB stores users, listings, cart, orders, reviews, comments, reports, categories and bearer tokens.</p><p>Uploaded listing images are validated, saved under <span class="mono">public/uploads</span> and mirrored to <span class="mono">products.image_blob</span>.</p></div>
+      </div>
+      <div class="callout"><b>Request path:</b> view → <span class="mono">api()</span> → Flight route → Auth → controller → Model → PDO → MariaDB → JSON <span class="mono">{data, meta}</span></div>
+    </div>
+    <div class="sl-foot"><span>STUDENT IDS · 250718221 · 250220258</span><span>Architecture diagram also in docs/screenshots/10-architecture.png</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="sl-head"><div><div class="kicker">DATA</div><h2 class="sl-title">Data and the checkout transaction</h2></div><div class="sl-no">03 / 08</div></div>
+    <div class="content">
+      <div class="two-col">
+        <div>
+          <div class="tablegrid">
+            <div class="tbox"><b>People</b><span>users<br>auth_tokens</span></div>
+            <div class="tbox"><b>Listings</b><span>products<br>categories</span></div>
+            <div class="tbox"><b>Commerce</b><span>cart<br>orders</span></div>
+            <div class="tbox"><b>Community</b><span>reviews · product_comments<br>profile_comments · reports</span></div>
+          </div>
+          <div class="callout"><b>One item, one buyer.</b> <span class="mono">products.is_sold</span> is the guard against double-selling. The platform fee is <b>10%</b>; the seller receives <b>90%</b>.</div>
+        </div>
+        <div>
+          <div class="code-title"><span>src/Models/Order.php</span><span>POST /orders</span></div>
+          <div class="code"><span class="k">DB::transaction</span>(function () {
+  <span class="c">// conditional update: rowCount() != 1 → 409</span>
+  <span class="g">UPDATE</span> products <span class="g">SET</span> is_sold = 1
+   <span class="g">WHERE</span> id = ? <span class="g">AND</span> is_sold = 0;
+
+  <span class="c">// 10% platform fee · 90% seller income</span>
+  <span class="g">INSERT INTO</span> orders (...)
+  <span class="g">VALUES</span> (..., <span class="k">'pending'</span>, <span class="k">'unpaid'</span>);
+
+  <span class="g">DELETE FROM</span> cart <span class="g">WHERE</span> user_id = ?;
+});</div>
+          <div class="callout"><b>Payment</b> locks the order row with <span class="mono">FOR UPDATE</span>; funds move into escrow and are released on buyer confirmation or admin action.</div>
+        </div>
+      </div>
+    </div>
+    <div class="sl-foot"><span>STUDENT IDS · 250718221 · 250220258</span><span>Order status: pending → completed / cancelled</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="sl-head"><div><div class="kicker">API</div><h2 class="sl-title">REST API with Flight</h2></div><div class="sl-no">04 / 08</div></div>
+    <div class="content">
+      <div class="two-col">
+        <div>
+          <div class="mono" style="font-size:13px; background:var(--dark); color:var(--cream); padding:9px 12px; margin-bottom:8px;">BASE /api/250718221-250220258/v1</div>
+          <div class="endpoint"><span class="verb">GET</span><span class="url">/products</span><span class="note">public catalogue</span></div>
+          <div class="endpoint"><span class="verb">POST</span><span class="url">/auth/login</span><span class="note">returns bearer token</span></div>
+          <div class="endpoint"><span class="verb">GET</span><span class="url">/auth/me</span><span class="note">current user</span></div>
+          <div class="endpoint"><span class="verb">POST</span><span class="url">/products</span><span class="note">multipart image upload</span></div>
+          <div class="endpoint"><span class="verb">POST</span><span class="url">/cart · /orders</span><span class="note">protected</span></div>
+          <div class="endpoint"><span class="verb">POST</span><span class="url">/orders/{id}/pay</span><span class="note">escrow payment</span></div>
+          <div class="endpoint"><span class="verb">POST</span><span class="url">/orders/{id}/confirm</span><span class="note">release to seller</span></div>
+          <div class="endpoint"><span class="verb">ADMIN</span><span class="url">/admin/users · /admin/orders</span><span class="note">role-protected</span></div>
+        </div>
+        <div>
+          <div class="env"><span class="ok">200 OK</span>  { "data": ..., "meta": ... }
+<span class="bad">401 Unauthorized</span>
+  { "error": {
+      "code": "missing_token",
+      "message": "…",
+      "details": {} } }</div>
+          <div class="chips"><span class="chip dark">200 / 201 / 204</span><span class="chip">400 malformed JSON</span><span class="chip">401 missing / invalid / expired</span><span class="chip">403 forbidden</span><span class="chip">404 not found</span><span class="chip">405 method not allowed</span><span class="chip">409 conflict</span><span class="chip">422 validation</span><span class="chip">500 server</span></div>
+          <div class="callout"><b>61 routes</b> cover auth, products, cart, orders, reviews, comments, reports and admin. Flight's <span class="mono">notFound</span> and <span class="mono">methodNotFound</span> callbacks keep errors JSON.</div>
+        </div>
+      </div>
+    </div>
+    <div class="sl-foot"><span>STUDENT IDS · 250718221 · 250220258</span><span>Every endpoint URL contains the student IDs</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="sl-head"><div><div class="kicker">SECURITY</div><h2 class="sl-title">Authentication with bearer tokens</h2></div><div class="sl-no">05 / 08</div></div>
+    <div class="content">
+      <div class="chain">
+        <div class="node"><b>1 · Log in</b><small>POST /auth/login<br>email + password</small></div><div class="arrow">→</div>
+        <div class="node"><b>2 · Verify</b><small>password_verify()<br>against password_hash()</small></div><div class="arrow">→</div>
+        <div class="node hot"><b>3 · Issue</b><small>random_bytes(32)<br>64 hex characters</small></div><div class="arrow">→</div>
+        <div class="node"><b>4 · Store hash</b><small>SHA-256 in auth_tokens<br>expires_at · revoked_at</small></div><div class="arrow">→</div>
+        <div class="node"><b>5 · Use</b><small>Authorization: Bearer …<br>on protected routes</small></div>
+      </div>
+      <div class="cols3">
+        <div class="info"><h3>Stateless API</h3><p>No session cookie. <span class="mono">Auth::resolve()</span> hashes the incoming token and looks for a matching, unrevoked, unexpired row.</p></div>
+        <div class="info"><h3>Rejected requests</h3><p>HTTP 401 <span class="mono">missing_token</span>, <span class="mono">invalid_token</span> or <span class="mono">token_expired</span>.</p><p>Authenticated but not admin: HTTP 403 <span class="mono">forbidden</span>.</p></div>
+        <div class="info"><h3>Hardening</h3><p>PDO prepared statements; server-side validation; image type/size checks; generic 5xx errors; logout revokes the current token. Token TTL is 86,400 seconds.</p></div>
+      </div>
+      <div class="callout"><b>Frontend:</b> the token is kept in <span class="mono">localStorage</span> under <span class="mono">campus_market_token</span>; a 401 clears it and returns the UI to guest state.</div>
+    </div>
+    <div class="sl-foot"><span>STUDENT IDS · 250718221 · 250220258</span><span>safe password hashing + role-based authorization</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="sl-head"><div><div class="kicker">PRESENTER CUE</div><h2 class="sl-title">A three-minute demo route</h2></div><div class="sl-no">06 / 08</div></div>
+    <div class="content">
+      <div class="steps">
+        <div class="step"><span class="n">01</span><div><b>Portal and IDs</b><span>Open 01-home.png; point at the fixed student ID bar.</span></div></div>
+        <div class="step"><span class="n">02</span><div><b>Browse</b><span>Market home; search, category, price and condition filters.</span></div></div>
+        <div class="step"><span class="n">03</span><div><b>Log in</b><span>alice@example.com; show that the API returns a token and the UI stores it.</span></div></div>
+        <div class="step"><span class="n">04</span><div><b>Product and cart</b><span>Open 09-product.png; add to cart, show the cart badge.</span></div></div>
+        <div class="step"><span class="n">05</span><div><b>Checkout</b><span>Orders; mention the transaction, 10% fee and pending order.</span></div></div>
+        <div class="step"><span class="n">06</span><div><b>Publish</b><span>Create a listing; mention multipart upload and server validation.</span></div></div>
+        <div class="step"><span class="n">07</span><div><b>Account security</b><span>Profile/security; explain bearer resolution and token expiry.</span></div></div>
+        <div class="step"><span class="n">08</span><div><b>Admin role</b><span>Admin console; a normal user gets 403 on admin routes.</span></div></div>
+      </div>
+      <div class="callout"><b>Code callouts:</b> <span class="mono">public/api/index.php</span> (Flight routes) · <span class="mono">src/Auth/Auth.php</span> (tokens) · <span class="mono">src/Models/Order.php</span> (checkout) · <span class="mono">public/assets/app.js</span> (<span class="mono">api()</span>, <span class="mono">viewLogin</span>).</div>
+    </div>
+    <div class="sl-foot"><span>STUDENT IDS · 250718221 · 250220258</span><span>Demo URL: http://192.168.125.128/</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="sl-head"><div><div class="kicker">EVIDENCE</div><h2 class="sl-title">Testing and brief compliance</h2></div><div class="sl-no">07 / 08</div></div>
+    <div class="content">
+      <div class="metrics">
+        <div class="metric"><b>201</b><span>API checks passed</span></div>
+        <div class="metric"><b>61</b><span>Flight REST routes</span></div>
+        <div class="metric"><b>11</b><span>MariaDB tables</span></div>
+        <div class="metric"><b>0</b><span>failed on final run</span></div>
+      </div>
+      <div class="two-lists">
+        <div>
+          <div class="list-h">TEST COVERAGE</div>
+          <ul class="checklist">
+            <li>Health, login, registration and bearer-token lifecycle</li>
+            <li>Missing, invalid, expired and revoked tokens</li>
+            <li>Role checks: normal user vs admin</li>
+            <li>Product CRUD, image upload and validation errors</li>
+            <li>Cart, checkout, payment, escrow release and refund</li>
+            <li>JSON 404 / 405 and error envelopes</li>
+          </ul>
+        </div>
+        <div>
+          <div class="list-h">BRIEF REQUIREMENTS</div>
+          <ul class="checklist">
+            <li>Responsive HTML/CSS/JS frontend with client validation</li>
+            <li>Full student IDs on every page and in every API URL</li>
+            <li>Flight PHP REST API with JSON success/failure feedback</li>
+            <li>MariaDB relational database and server-side validation</li>
+            <li>Secure password hashing and bearer-token auth</li>
+            <li>Deployed on Ubuntu 24.04 + Apache + PHP 8.3</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="sl-foot"><span>STUDENT IDS · 250718221 · 250220258</span><span>tests/api_test.sh — run as www-data on the VM</span></div>
+  </section>
+
+  <section class="slide dark closing">
+    <div class="sl-head"><div><div class="kicker">CAMPUS MARKET / EME4172</div><div class="sl-title" style="font-size:18px; margin-top:8px;">Thank you — questions?</div></div><div class="sl-no">08 / 08</div></div>
+    <div>
+      <h1>Campus<br>Market</h1>
+      <div class="tag">What you no longer need,<br>someone else is looking for.</div>
+      <div class="points">
+        <div><b>Framework</b><span>Flight PHP REST API with a single JSON envelope.</span></div>
+        <div><b>Security</b><span>Stateless bearer tokens with hashed storage, expiry and role checks.</span></div>
+        <div><b>Marketplace</b><span>Transactional checkout with escrow and a 10% platform fee.</span></div>
+      </div>
+    </div>
+    <div class="cover-foot">
+      <div class="thanks">Student IDs: <b style="display:inline; font-family:Georgia,serif; font-size:27px;">250718221 · 250220258</b></div>
+      <div style="text-align:right;">Demo: http://192.168.125.128/<br>API: /api/250718221-250220258/v1</div>
+    </div>
+  </section>
+
+</div>
+<script>
+  const q = new URLSearchParams(location.search);
+  if (q.has('slide')) {
+    const i = Number(q.get('slide'));
+    document.querySelectorAll('.slide').forEach((s, n) => { if (n !== i) s.style.display = 'none'; });
+  }
+</script>
+</body>
+</html>

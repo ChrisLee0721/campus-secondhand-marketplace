@@ -22,8 +22,10 @@ $config = [
         'charset'  => 'utf8mb4',
     ],
 
-    // Session cookie name. Renaming it keeps dev and production sessions from colliding.
-    'session_name' => 'leelapyuen_sid',
+    // Bearer-token lifetime in seconds (24 hours). Expired tokens are rejected with 401.
+    'auth' => [
+        'token_ttl' => 86400,
+    ],
 
     // Default page size for product lists, plus a hard cap (so ?per_page=999999 cannot crush the query)
     'pagination' => [
@@ -38,7 +40,7 @@ $config = [
         'mime'     => ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
     ],
 
-    // eBay Browse API keyset, used by GET /api/v1/250718221-250220258/products/{id}/ebay-price.
+    // eBay Browse API keyset, used by GET /api/250718221-250220258/v1/products/{id}/ebay-price.
     // The live values are never committed: put them in config.local.php, or set the
     // EBAY_CLIENT_ID / EBAY_CLIENT_SECRET environment variables. With neither set the
     // endpoint answers {"data": null} and the page simply hides the eBay line.

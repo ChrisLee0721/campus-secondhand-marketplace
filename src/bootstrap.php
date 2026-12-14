@@ -88,18 +88,9 @@ set_exception_handler(static function (Throwable $e) use ($debug): void {
     error_log(sprintf('[%s] %s in %s:%d', get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()));
 });
 
-// ---------- Session ----------
-if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
-    session_name((string) config('session_name'));
-    session_set_cookie_params([
-        'lifetime' => 0,
-        'path'     => '/',
-        'httponly' => true,
-        'samesite' => 'Lax',
-        'secure'   => !empty($_SERVER['HTTPS']),
-    ]);
-    session_start();
-}
+// ---------- Authentication ----------
+// No PHP session is started: the API is stateless and authenticates every
+// protected request with an Authorization: Bearer <token> header.
 
 // ---------- Time zone ----------
 date_default_timezone_set('Asia/Hong_Kong');

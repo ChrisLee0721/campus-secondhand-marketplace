@@ -7,23 +7,23 @@
 #
 #  Covers: health check / auth / account settings / listings / cart / checkout / order state machine /
 #          cancellation / reviews / review replies / listing comments / homepage comments / admin backend / perms / validation
-#  Keeps sessions in cookie jars, mimicking real browser behavior.
+#  Uses bearer tokens stored per test user, mimicking the SPA's localStorage.
 # ============================================================
 set -uo pipefail
 
 PORT="${1:-8000}"
-BASE="http://127.0.0.1:${PORT}/api/v1/250718221-250220258"
-JAR_A="/tmp/cookies_alice.txt"     # alice's session
-JAR_B="/tmp/cookies_bob.txt"       # bob's session
-JAR_ANON="/tmp/cookies_anon.txt"
-JAR_ADMIN="/tmp/cookies_admin.txt" # admin's session (for admin backend / checkout-skip tests)
-JAR_ACCT="/tmp/cookies_account.txt" # for account settings tests
-JAR_RESET="/tmp/cookies_reset.txt"   # for password reset tests
-JAR_PAY_SELLER="/tmp/cookies_pay_seller.txt"
-JAR_PAY_BUYER="/tmp/cookies_pay_buyer.txt"
+BASE="http://127.0.0.1:${PORT}/api/250718221-250220258/v1"
+JAR_A="/tmp/tokens_alice.txt"     # alice's token file
+JAR_B="/tmp/tokens_bob.txt"       # bob's token file
+JAR_ANON="/tmp/tokens_anon.txt"
+JAR_ADMIN="/tmp/tokens_admin.txt" # admin's token file (for admin backend / checkout-skip tests)
+JAR_ACCT="/tmp/tokens_account.txt" # for account settings tests
+JAR_RESET="/tmp/tokens_reset.txt"   # for password reset tests
+JAR_PAY_SELLER="/tmp/tokens_pay_seller.txt"
+JAR_PAY_BUYER="/tmp/tokens_pay_buyer.txt"
 
 pass=0; fail=0
-rm -f "$JAR_A" "$JAR_B" "$JAR_ANON" "$JAR_ADMIN" "$JAR_ACCT" "$JAR_RESET" "$JAR_PAY_SELLER" "$JAR_PAY_BUYER"
+rm -f "$JAR_A"* "$JAR_B"* "$JAR_ANON"* "$JAR_ADMIN"* "$JAR_ACCT"* "$JAR_RESET"* "$JAR_PAY_SELLER"* "$JAR_PAY_BUYER"*
 
 # Demo project default database password; the README says so too
 DB_PASSWORD="${DB_PASSWORD:-123456}"
@@ -31,11 +31,23 @@ DB_PASSWORD="${DB_PASSWORD:-123456}"
 # req METHOD PATH [BODY] [JAR] → prints "HTTP_CODE\nBODY"
 req() {
   local method="$1" path="$2" body="${3:-}" jar="${4:-$JAR_ANON}"
-  local args=(-sS -X "$method" -b "$jar" -c "$jar" -w $'\n%{http_code}')
+  local token_file="${jar}.token"
+  local args=(-sS -X "$method" -w $'\n%{http_code}')
+  if [ -s "$token_file" ]; then
+    args+=(-H "Authorization: Bearer $(cat "$token_file")")
+  fi
   if [ -n "$body" ]; then
     args+=(-H 'Content-Type: application/json' -d "$body")
   fi
-  curl "${args[@]}" "${BASE}${path}"
+  local response body_only token
+  response=$(curl "${args[@]}" "${BASE}${path}")
+  body_only="${response%$'\n'*}"
+  if [ "$method" = "POST" ] && { [ "$path" = "/auth/login" ] || [ "$path" = "/auth/register" ]; }; then
+    token=$(jget "$body_only" token)
+    if [ -n "$token" ]; then printf '%s' "$token" > "$token_file"; fi
+  fi
+  if [ "$method" = "POST" ] && [ "$path" = "/auth/logout" ]; then rm -f "$token_file"; fi
+  printf '%s' "$response"
 }
 
 check() {
@@ -56,6 +68,14 @@ check() {
 
 # Pull a field out of the response (simple JSON extraction, good enough)
 jget() { echo "$1" | grep -oE "\"$2\":(\"[^\"]*\"|[0-9.]+|true|false|null)" | head -1 | cut -d: -f2- | tr -d '"'; }
+
+# Print the Authorization header for a token file (empty for a guest)
+bearer() {
+  local jar="$1"
+  if [ -s "${jar}.token" ]; then
+    printf 'Authorization: Bearer %s' "$(cat "${jar}.token")"
+  fi
+}
 
 echo "============================================================"
 echo " API tests  →  $BASE"
@@ -159,7 +179,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 AVATAR_FILE="$ROOT/public/uploads/seed2/book-cprog.jpg"
 AVATAR_PATH=""
 if [ -f "$AVATAR_FILE" ]; then
-  R=$(curl -sS -X POST -b "$JAR_ACCT" -c "$JAR_ACCT" -w $'\n%{http_code}' -F "avatar=@$AVATAR_FILE" "$BASE/account/avatar")
+  R=$(curl -sS -X POST -H "$(bearer "$JAR_ACCT")" -w $'\n%{http_code}' -F "avatar=@$AVATAR_FILE" "$BASE/account/avatar")
   CODE=$(echo "$R" | tail -n 1); BODY=$(echo "$R" | sed '$d')
   check "Upload avatar" 200 "$CODE" "$BODY" '"avatar_path":"uploads/'
   AVATAR_PATH=$(jget "$BODY" avatar_path)
@@ -169,7 +189,7 @@ if [ -f "$AVATAR_FILE" ]; then
   check "GET /auth/me includes avatar" 200 "$CODE" "$BODY" '"avatar_path":"uploads/'
 
   echo 'not an image' > "/tmp/notimage_$$.txt"
-  R=$(curl -sS -X POST -b "$JAR_ACCT" -c "$JAR_ACCT" -w $'\n%{http_code}' -F "avatar=@/tmp/notimage_$$.txt" "$BASE/account/avatar")
+  R=$(curl -sS -X POST -H "$(bearer "$JAR_ACCT")" -w $'\n%{http_code}' -F "avatar=@/tmp/notimage_$$.txt" "$BASE/account/avatar")
   CODE=$(echo "$R" | tail -n 1); BODY=$(echo "$R" | sed '$d')
   check "Non-image avatar → 400" 400 "$CODE" "$BODY" 'Only JPG'
   rm -f "/tmp/notimage_$$.txt"
@@ -264,7 +284,7 @@ check "Disable user" 200 "$CODE" "$BODY" '"is_active":false'
 
 R=$(req GET /cart '' "$JAR_ACCT")
 CODE=$(echo "$R" | tail -n 1); BODY=$(echo "$R" | sed '$d')
-check "Session expires after being disabled → 401" 401 "$CODE" "$BODY" 'unauthorized'
+check "Disabled account's token is rejected → 401" 401 "$CODE" "$BODY" 'invalid_token'
 
 R=$(req PATCH "/admin/users/$ACCT_ID" '{"is_active":true}' "$JAR_ADMIN")
 CODE=$(echo "$R" | tail -n 1); BODY=$(echo "$R" | sed '$d')
@@ -303,12 +323,12 @@ echo
 echo "[listing images]"
 IMG_SRC="$ROOT/public/uploads/seed2/book-cprog.jpg"
 
-R=$(curl -sS -D /tmp/pimg_headers.txt -o /tmp/pimg_body.bin -w '%{http_code}' "$BASE/products/3/image")
-CODE="$R"; BODY=$(cat /tmp/pimg_headers.txt)
+R=$(curl -sS -D "/tmp/pimg_headers_$$.txt" -o "/tmp/pimg_body_$$.bin" -w '%{http_code}' "$BASE/products/3/image")
+CODE="$R"; BODY=$(cat "/tmp/pimg_headers_$$.txt")
 check "Legacy image fallback 200" 200 "$CODE" "$BODY" 'Content-Type: image/'
 check "Legacy image cache header" 200 "$CODE" "$BODY" 'Cache-Control: public, max-age=86400'
 
-R=$(curl -sS -X POST -b "$JAR_A" -c "$JAR_A" -w $'\n%{http_code}' \
+R=$(curl -sS -X POST -H "$(bearer "$JAR_A")" -w $'\n%{http_code}' \
   -F "title=Test listing: BLOB image" -F "price=12" -F "status=used" -F "category_id=1" \
   -F "image=@$IMG_SRC" "$BASE/products")
 CODE=$(echo "$R" | tail -n 1); BODY=$(echo "$R" | sed '$d')
@@ -316,8 +336,8 @@ check "Publish with image" 201 "$CODE" "$BODY" '"image_path":"uploads/'
 BLOB_ID=$(jget "$BODY" id)
 BLOB_PATH=$(jget "$BODY" image_path)
 
-curl -sS -o /tmp/pimg_blob.bin "$BASE/products/$BLOB_ID/image"
-if [ -s /tmp/pimg_blob.bin ] && cmp -s "$IMG_SRC" /tmp/pimg_blob.bin; then
+curl -sS -o "/tmp/pimg_blob_$$.bin" "$BASE/products/$BLOB_ID/image"
+if [ -s "/tmp/pimg_blob_$$.bin" ] && cmp -s "$IMG_SRC" "/tmp/pimg_blob_$$.bin"; then
   printf '  \033[1;32mok\033[0m   %-46s\n' "BLOB image content matches"
   pass=$((pass+1))
 else
@@ -328,7 +348,7 @@ fi
 CODE=$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/products/999999/image")
 check "Nonexistent listing image → 404" 404 "$CODE" ''
 
-curl -sS -X DELETE -b "$JAR_A" -o /dev/null "$BASE/products/$BLOB_ID"
+curl -sS -X DELETE -H "$(bearer "$JAR_A")" -o /dev/null "$BASE/products/$BLOB_ID"
 [ -n "$BLOB_PATH" ] && rm -f "$ROOT/public/$BLOB_PATH"
 
 echo
@@ -407,7 +427,7 @@ check "Invalid publish params → 422" 422 "$CODE" "$BODY" 'validation_failed'
 
 R=$(req POST /products '{"title":"Guest publish","price":10,"status":"new","category_id":1}')
 CODE="${R##*$'\n'}"; BODY="${R%$'\n'*}"
-check "Guest publishing → 401" 401 "$CODE" "$BODY" 'unauthorized'
+check "Guest publishing → 401" 401 "$CODE" "$BODY" 'missing_token'
 
 R=$(req POST /products '{"title":"Nonexistent category","price":10,"status":"new","category_id":99999}' "$JAR_A")
 CODE="${R##*$'\n'}"; BODY="${R%$'\n'*}"
@@ -448,7 +468,7 @@ CODE=$(echo "$R" | tail -n 1); BODY=$(echo "$R" | sed '$d')
 check "PATCH category_id:null clears the category" 200 "$CODE" "$BODY" '"category_id":null'
 
 # The edit form uses multipart PATCH (same as the frontend)
-R=$(curl -sS -X POST -b "$JAR_A" -c "$JAR_A" -w $'\n%{http_code}' \
+R=$(curl -sS -X POST -H "$(bearer "$JAR_A")" -w $'\n%{http_code}' \
   -F "title=Test listing: form edit" -F "description=multipart PATCH" \
   -F "price=41.5" -F "status=used" -F "category_id=1" \
   "$BASE/products/$NEW_ID")
@@ -513,7 +533,7 @@ check "Cart no longer supports changing quantity → 405" 405 "$CODE" "$BODY" 'm
 
 R=$(req GET /cart '' "$JAR_ANON")
 CODE=$(echo "$R" | tail -n 1); BODY=$(echo "$R" | sed '$d')
-check "Guest viewing cart → 401" 401 "$CODE" "$BODY" 'unauthorized'
+check "Guest viewing cart → 401" 401 "$CODE" "$BODY" 'missing_token'
 
 # ---------- checkout ----------
 echo
@@ -553,7 +573,7 @@ check "bob views his sales" 200 "$CODE" "$BODY" '"seller_id"'
 
 R=$(req GET "/orders/$ORDER_ID" '' "$JAR_ANON")
 CODE=$(echo "$R" | tail -n 1); BODY=$(echo "$R" | sed '$d')
-check "Guest viewing order detail → 401" 401 "$CODE" "$BODY" 'unauthorized'
+check "Guest viewing order detail → 401" 401 "$CODE" "$BODY" 'missing_token'
 
 # ---------- order state machine ----------
 echo
@@ -826,7 +846,7 @@ R=$(req POST /auth/logout '' "$JAR_A"); CODE="${R##*$'\n'}"
 check "Logout returns 204" 204 "$CODE" ""
 
 R=$(req GET /cart '' "$JAR_A"); CODE="${R##*$'\n'}"; BODY="${R%$'\n'*}"
-check "Cart after logout → 401" 401 "$CODE" "$BODY" 'unauthorized'
+check "Cart after logout → 401" 401 "$CODE" "$BODY" 'missing_token'
 
 # ---------- password reset ----------
 echo

@@ -25,9 +25,10 @@ use App\Support\Upload;
 use App\Models\User;
 use App\Support\Validate;
 
-/** Destroy the current session. */
+/** Revoke the bearer token used by this request. */
 function logout(): never
 {
+    Auth::requireAuth();
     Auth::logout();
     Response::noContent();
 }

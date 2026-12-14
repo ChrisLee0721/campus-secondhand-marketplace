@@ -18,7 +18,21 @@
 
 /* ============================ 1. Basic utilities ============================ */
 
-const API = '/api/v1/250718221-250220258';
+const API = '/api/250718221-250220258/v1';
+const TOKEN_KEY = 'campus_market_token';
+
+/** Read the bearer token from localStorage (null when signed out). */
+function getToken() {
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+/** Persist or remove the bearer token. The API never uses session cookies. */
+function setToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch { /* storage unavailable (private mode): the user can still browse */ }
+}
+function clearToken() { setToken(null); }
 
 /** HTML escape. Every dynamic value injected into innerHTML must pass through here. */
 function esc(value) {
@@ -133,14 +147,18 @@ function toast(message, isError = false) {
 
 /**
  * Call the backend. Resolves with {data, meta} on success; throws an Error carrying status / code / details on failure.
- * credentials: 'same-origin' makes the browser attach the session cookie automatically.
+ * Every request that has a token sends it as "Authorization: Bearer <token>".
+ * A 401 response means the token is missing/invalid/expired: discard it and sign out locally.
  */
 async function api(path, { method = 'GET', body = null, form = null } = {}) {
   const opts = {
     method,
-    credentials: 'same-origin',
+    credentials: 'omit',
     headers: { 'Accept': 'application/json', 'X-Requested-With': 'fetch' },
   };
+
+  const token = getToken();
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
 
   if (form instanceof FormData) {
     opts.body = form;                       // let the browser set the multipart boundary
@@ -168,6 +186,10 @@ async function api(path, { method = 'GET', body = null, form = null } = {}) {
   }
 
   if (!res.ok) {
+    if (res.status === 401 && getToken()) {
+      clearToken();
+      if (state.user) setUser(null);
+    }
     const info = payload?.error || {};
     const err = new Error(info.message || `Request failed (HTTP ${res.status})`);
     err.status = res.status;
@@ -1462,8 +1484,9 @@ function viewLogin(root, route) {
           password: form.elements.password.value,
         },
       });
-      setUser(data);
-      toast(`Welcome back, ${data.username}`);
+      setToken(data.token);
+      setUser(data.user);
+      toast(`Welcome back, ${data.user.username}`);
       navigate(next);
     } catch (e) {
       alertBox.innerHTML = `<div class="alert">${esc(e.message)}</div>`;
@@ -1662,7 +1685,8 @@ function viewRegister(root) {
     btn.disabled = true;
     try {
       const { data } = await api('/auth/register', { method: 'POST', body: values });
-      setUser(data);
+      setToken(data.token);
+      setUser(data.user);
       toast('Account created. You are now logged in.');
       navigate('/');
     } catch (e) {
@@ -3379,24 +3403,27 @@ function boot() {
     try {
       await api('/auth/logout', { method: 'POST' });
     } catch { /* clear local state even if the request fails */ }
+    clearToken();
     setUser(null);
     updateCartBadge(0);
     toast('Logged out');
     navigate('/');
   });
 
-  // session restore: ask the backend "who am I" once after a page refresh
-  api('/auth/me')
-    .then(({ data }) => {
-      setUser(data);
-      refreshCartBadge();
-    })
-    .catch(() => setUser(null))
-    .finally(() => {
-      // render only after first-paint data arrives, so the nav does not flash "Log in" then swap back to the username
-      window.addEventListener('hashchange', render);
-      render();
-    });
+  // token restore: ask the backend "who am I" only when a bearer token is stored
+  const restore = getToken()
+    ? api('/auth/me')
+        .then(({ data }) => {
+          if (data) { setUser(data); refreshCartBadge(); }
+          else { clearToken(); setUser(null); }
+        })
+        .catch(() => { clearToken(); setUser(null); })
+    : Promise.resolve(setUser(null));
+  restore.finally(() => {
+    // render only after first-paint data arrives, so the nav does not flash "Log in" then swap back to the username
+    window.addEventListener('hashchange', render);
+    render();
+  });
 
   onAuthChange(() => { syncNav(); refreshCartBadge(); });
   syncNav();

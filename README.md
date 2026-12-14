@@ -1,18 +1,16 @@
-# Campus Market · LeeLapYuen
+# Campus Market
 
-**Campus Market** is a campus second-hand marketplace. The original project was native PHP pages talking
-straight to MySQL (see `legacy/`); it has since been rebuilt as a **RESTful API + vanilla JS single page app**.
+**Campus Market** is a campus second-hand marketplace, implemented as a **Flight PHP REST API + vanilla JS single page app**.
 
 > What you no longer need, someone else does.
 
 ---
 
-## Super Flowchart
+## Architecture
 
-[![User + admin super flowchart](docs/flows.png)](docs/flows.md)
+![Campus Market system architecture](docs/screenshots/10-architecture.png)
 
-The diagram above covers both the **user view** and the **admin view**; click it for the editable
-[Mermaid source](docs/flows.md) (GitHub renders it directly).
+The diagram shows the deployed Flight REST API, bearer-token gate, controller/model layers and MariaDB tables.
 
 ---
 
@@ -20,14 +18,14 @@ The diagram above covers both the **user view** and the **admin view**; click it
 
 | Layer | What | Notes |
 |---|---|---|
-| Backend | PHP 8.3 (native, no framework) | Namespaces + a hand-written autoloader, no Composer |
+| Backend | PHP 8.3 + **Flight PHP 3** (micro-framework) | Routes declared with `Flight::route()`; Composer autoload + PHP namespaces |
 | Database | MariaDB 10.11+ (MySQL-protocol compatible) | InnoDB, with foreign keys and CHECK constraints |
 | Frontend | Vanilla JS + CSS (no framework, no build) | Hash routing, `fetch` against the API |
-| Server | PHP built-in server (dev) / Apache (production) | `public/router.php` acts as the front controller |
+| Server | PHP built-in server (dev) / Apache + `mod_rewrite` (deployment) | `public/api/index.php` is the single API front controller |
 
-**Why no framework**: the original project was zero-dependency native PHP. Keeping that shape while
-fixing how the code is organised (layering, namespaces, exception handling) fits this project better
-than pulling in Laravel — and it says "I understand these concepts, not just one framework's API".
+**Why Flight**: the course brief requires a PHP framework for the REST API. Flight is a small,
+route-focused micro-framework, so the existing layering (Api functions → Models → PDO) and the unified
+JSON envelope stay intact while routing, 404/405 handling and Composer autoloading come from the framework.
 
 ---
 
@@ -46,16 +44,16 @@ Server/
 │   ├── 003_campus_seed.sql     the 12 campus second-hand listings
 │   ├── 004_account_admin.sql   avatar + account enabled state
 │   ├── 005_reviews_comments.sql review replies / comments / bio
-│   └── migrate_legacy.php      migrates the 100 listings from the old db_01 database
+│   ├── 006…023_*.sql           incremental feature migrations
+│   └── 024_auth_tokens.sql     bearer-token table
 ├── src/
-│   ├── bootstrap.php           autoloading / error handling / sessions
+│   ├── bootstrap.php           autoloading / error handling
 │   ├── Database.php            PDO singleton + transaction wrapper
-│   ├── Auth/Auth.php           sessions, login/logout, three guards
+│   ├── Auth/Auth.php           bearer-token issue/verify/revoke + three guards
 │   ├── Http/
 │   │   ├── ApiException.php    exception carrying an HTTP status
 │   │   ├── Request.php         request wrapper with type coercion
-│   │   ├── Response.php        unified JSON envelope
-│   │   └── Router.php          minimal router (dynamic segments + grouped middleware)
+│   │   └── Response.php        unified JSON envelope
 │   ├── Models/
 │   │   ├── Model.php           base class: whitelist filtering + CRUD
 │   │   ├── User.php
@@ -87,21 +85,17 @@ Server/
 │   │   └── style.css
 │   └── uploads/                user-uploaded images
 ├── docs/
-│   ├── flows.md                user / admin super flowchart (Mermaid source)
-│   ├── flows.png               super flowchart poster
-│   ├── flows-user.png          large user-view diagram
-│   └── flows-admin.png         large admin-view diagram
+│   ├── screenshots/            9 demo screenshots + 10-architecture.png
+│   ├── presentation.html       9-slide EME4172 deck
+│   ├── Presentation_Slides.pdf exported deck
+│   ├── DEMO_RUNBOOK.html       presenter cue card
+│   ├── DEMO_RUNBOOK.pdf        exported cue card
+│   ├── DEMO_VIDEO_SCRIPT.md    3-minute recording plan
+│   └── STUDENT_ID_AND_BRIEF_CHECKLIST.md
+├── scripts/
+│   └── prepare_demo.sh         reset DB to the screenshot/demo state
 ├── tests/
 │   └── api_test.sh             end-to-end tests (auth / account / listings / cart / checkout / cancel / reviews / comments / admin)
-├── legacy/                     ← pre-refactor code, kept for reference only, not part of the running app
-│                               (the old SQL dumps are still MySQL 8 format; do not import them into MariaDB directly)
-│   ├── main.php                old listing page (PHP rendering straight from the database)
-│   ├── login_regsiter.php      old login/registration page
-│   ├── LeeLapYuen.php          an earlier registration page (never persisted to the database)
-│   ├── Check/                  old form-handling scripts
-│   ├── CSS/ JavaScript/        old styles and scripts
-│   ├── db_connect.php          old connection file (with a hard-coded root password)
-│   └── sql-dumps/              original SQL dumps (db_01 / online_marketplace / phpmyadmin)
 └── setup.sh                    one-shot WSL deploy / reset
 ```
 
@@ -178,7 +172,7 @@ a `DB_PASSWORD` override.
 ### eBay Price Lookup
 
 Every listing page shows what comparable items fetch on eBay. The figure comes from
-`GET /api/v1/250718221-250220258/products/{id}/ebay-price`, which searches the eBay Browse API by the listing title,
+`GET /api/250718221-250220258/v1/products/{id}/ebay-price`, which searches the eBay Browse API by the listing title,
 takes the min/max of the returned prices and converts them to HKD.
 
 The keyset is not committed. Put the App ID and Cert ID in `config/config.local.php` — which
@@ -221,28 +215,40 @@ Unified envelope:
              "details": { "email": "not a valid email address" } } }
 ```
 
-### Authentication
+### Authentication (bearer tokens)
+
+All endpoints are under `/api/250718221-250220258/v1` — the two student IDs are part of every API URL,
+as required by the brief.
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/api/v1/250718221-250220258/auth/register` | Register; logs in automatically on success, returns 201 |
-| `POST` | `/api/v1/250718221-250220258/auth/login` | Log in |
-| `POST` | `/api/v1/250718221-250220258/auth/logout` | Log out, returns 204 |
-| `GET` | `/api/v1/250718221-250220258/auth/me` | Current user; returns `{"data":null}` when logged out (not 401) |
+| `POST` | `/api/250718221-250220258/v1/auth/register` | Register; hashes the password with `password_hash()`, issues a token, returns 201 |
+| `POST` | `/api/250718221-250220258/v1/auth/login` | Verify with `password_verify()`; returns `{user, token, token_type, expires_in}` |
+| `POST` | `/api/250718221-250220258/v1/auth/logout` | Requires a bearer token; revokes that token, returns 204 |
+| `GET` | `/api/250718221-250220258/v1/auth/me` | Current user; returns `{"data":null}` when no token is supplied (not 401) |
+
+Tokens are random 64-hex strings from `random_bytes(32)`. Only `hash('sha256', token)` is stored in
+`auth_tokens`, together with `expires_at` and `revoked_at`; the plaintext token is returned to the client
+once and kept by the SPA in `localStorage` (key `campus_market_token`). Send it on protected calls:
 
 ```bash
-curl -c jar.txt -H 'Content-Type: application/json' \
+TOKEN=$(curl -sS -H 'Content-Type: application/json' \
   -d '{"email":"alice@example.com","password":"alice1234"}' \
-  http://localhost:8000/api/v1/250718221-250220258/auth/login
+  http://localhost:8000/api/250718221-250220258/v1/auth/login | sed -E 's/.*"token":"([^"]+)".*/\1/')
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/250718221-250220258/v1/auth/me
 ```
+
+Missing, unknown/revoked and expired tokens are rejected with `401 missing_token`, `401 invalid_token`
+and `401 token_expired`; a valid non-admin token on an admin route gets `403 forbidden`. Sessions and
+cookies are no longer used. Tokens live for `auth.token_ttl` seconds in `config/config.php` (default 86400).
 
 ### Account Settings
 
 | Method | Path | Notes |
 |---|---|---|
-| `PATCH` | `/api/v1/250718221-250220258/account` | Change `username` / `email` / `bio`; changing the email also needs `current_password` |
-| `POST` | `/api/v1/250718221-250220258/account/password` | `current_password` + `password` + `password_confirmation`; rotates the session id on success |
-| `POST` | `/api/v1/250718221-250220258/account/avatar` | `multipart/form-data`, field name `avatar`; reuses the image upload validation |
+| `PATCH` | `/api/250718221-250220258/v1/account` | Change `username` / `email` / `bio`; changing the email also needs `current_password` |
+| `POST` | `/api/250718221-250220258/v1/account/password` | `current_password` + `password` + `password_confirmation`; the current bearer token stays valid until it expires |
+| `POST` | `/api/250718221-250220258/v1/account/avatar` | `multipart/form-data`, field name `avatar`; reuses the image upload validation |
 
 `GET /auth/me` returns the current user's `email`, `avatar_path`, `is_admin` and `is_active`.
 
@@ -254,19 +260,19 @@ curl -c jar.txt -H 'Content-Type: application/json' \
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| `GET` | `/api/v1/250718221-250220258/products` | Public | List; see the query parameters below |
-| `GET` | `/api/v1/250718221-250220258/products/mine` | Signed in | My listings (including sold ones) |
-| `POST` | `/api/v1/250718221-250220258/products` | Signed in | Publish (accepts `multipart/form-data` for images) |
-| `GET` | `/api/v1/250718221-250220258/products/{id}` | Public | Detail (including the seller's rating) |
-| `GET` | `/api/v1/250718221-250220258/products/{id}/image` | Public | Listing image (BLOB; old data falls back to `image_path`; cached hard for 1 day) |
-| `GET` | `/api/v1/250718221-250220258/products/{id}/ebay-price` | Public | Market reference: min/max of comparable eBay listings, in USD and HKD; `{"data":null}` when eBay has no match (see below) |
-| `PATCH` / `PUT` / `POST` | `/api/v1/250718221-250220258/products/{id}` | Seller only | Edit (JSON via `PATCH` or `PUT`; multipart forms via `POST`, because PHP only parses files for POST) |
-| `DELETE` | `/api/v1/250718221-250220258/products/{id}` | Seller only | Delete (refused when orders exist) |
-| `GET` | `/api/v1/250718221-250220258/products/{id}/reviews` | Public | Reviews for this listing (paginated, including seller replies) |
-| `GET` | `/api/v1/250718221-250220258/products/{id}/comments` | Public | Listing comments (paginated, including seller replies) |
-| `POST` | `/api/v1/250718221-250220258/products/{id}/comments` | Signed in | Post a comment; body `{body, parent_id?}` |
-| `DELETE` | `/api/v1/250718221-250220258/products/{id}/comments/{commentId}` | Signed in | Delete/hide a comment (author/seller/admin) |
-| `GET` | `/api/v1/250718221-250220258/categories` | Public | Two-level categories (`parent_id`) + the number of listings for sale in each |
+| `GET` | `/api/250718221-250220258/v1/products` | Public | List; see the query parameters below |
+| `GET` | `/api/250718221-250220258/v1/products/mine` | Signed in | My listings (including sold ones) |
+| `POST` | `/api/250718221-250220258/v1/products` | Signed in | Publish (accepts `multipart/form-data` for images) |
+| `GET` | `/api/250718221-250220258/v1/products/{id}` | Public | Detail (including the seller's rating) |
+| `GET` | `/api/250718221-250220258/v1/products/{id}/image` | Public | Listing image (BLOB; old data falls back to `image_path`; cached hard for 1 day) |
+| `GET` | `/api/250718221-250220258/v1/products/{id}/ebay-price` | Public | Market reference: min/max of comparable eBay listings, in USD and HKD; `{"data":null}` when eBay has no match (see below) |
+| `PATCH` / `PUT` / `POST` | `/api/250718221-250220258/v1/products/{id}` | Seller only | Edit (JSON via `PATCH` or `PUT`; multipart forms via `POST`, because PHP only parses files for POST) |
+| `DELETE` | `/api/250718221-250220258/v1/products/{id}` | Seller only | Delete (refused when orders exist) |
+| `GET` | `/api/250718221-250220258/v1/products/{id}/reviews` | Public | Reviews for this listing (paginated, including seller replies) |
+| `GET` | `/api/250718221-250220258/v1/products/{id}/comments` | Public | Listing comments (paginated, including seller replies) |
+| `POST` | `/api/250718221-250220258/v1/products/{id}/comments` | Signed in | Post a comment; body `{body, parent_id?}` |
+| `DELETE` | `/api/250718221-250220258/v1/products/{id}/comments/{commentId}` | Signed in | Delete/hide a comment (author/seller/admin) |
+| `GET` | `/api/250718221-250220258/v1/categories` | Public | Two-level categories (`parent_id`) + the number of listings for sale in each |
 
 Query parameters: `page`, `per_page` (≤100), `category_id`, `search`,
 `min_price`, `max_price`, `status` (`new`/`used`/`damaged`),
@@ -275,26 +281,26 @@ Query parameters: `page`, `per_page` (≤100), `category_id`, `search`,
 When `category_id` is a parent category, the response includes listings from that category and all of its children.
 
 ```bash
-curl 'http://localhost:8000/api/v1/250718221-250220258/products?category_id=1&min_price=20&max_price=100&status=used'
+curl 'http://localhost:8000/api/250718221-250220258/v1/products?category_id=1&min_price=20&max_price=100&status=used'
 ```
 
 ### Cart
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/v1/250718221-250220258/cart` | Line items + total (unavailable listings are listed separately and left out of the total) |
-| `POST` | `/api/v1/250718221-250220258/cart` | Add; if it already exists the API just returns `created:false` (one entry per listing) |
-| `DELETE` | `/api/v1/250718221-250220258/cart/{id}` | Remove a single item |
-| `DELETE` | `/api/v1/250718221-250220258/cart` | Clear |
+| `GET` | `/api/250718221-250220258/v1/cart` | Line items + total (unavailable listings are listed separately and left out of the total) |
+| `POST` | `/api/250718221-250220258/v1/cart` | Add; if it already exists the API just returns `created:false` (one entry per listing) |
+| `DELETE` | `/api/250718221-250220258/v1/cart/{id}` | Remove a single item |
+| `DELETE` | `/api/250718221-250220258/v1/cart` | Clear |
 
 ### Orders
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/v1/250718221-250220258/orders?role=buyer\|seller` | What I bought / what I sold |
-| `POST` | `/api/v1/250718221-250220258/orders` | Check out the cart, creating `pending` orders; the body may carry `{"cart_ids":[...]}` |
-| `GET` | `/api/v1/250718221-250220258/orders/{id}` | Detail (buyer and seller only) |
-| `PATCH` | `/api/v1/250718221-250220258/orders/{id}` | Change status (state machine below) |
+| `GET` | `/api/250718221-250220258/v1/orders?role=buyer\|seller` | What I bought / what I sold |
+| `POST` | `/api/250718221-250220258/v1/orders` | Check out the cart, creating `pending` orders; the body may carry `{"cart_ids":[...]}` |
+| `GET` | `/api/250718221-250220258/v1/orders/{id}` | Detail (buyer and seller only) |
+| `PATCH` | `/api/250718221-250220258/v1/orders/{id}` | Change status (state machine below) |
 
 State machine: `pending → completed` (the **seller** confirms the sale) / `pending → cancelled` (the **buyer** cancels).
 Cancelling puts the listing back on sale (`is_sold` set back to 0). Only `completed` orders can be reviewed.
@@ -304,37 +310,37 @@ At checkout, cart entries that are already sold are skipped automatically; if no
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/api/v1/250718221-250220258/orders/{id}/review` | Review an order (buyer only, the order must be `completed`, one review per order) |
-| `POST` | `/api/v1/250718221-250220258/reviews/{id}/reply` | Seller replies to a review (body `{reply}`, can be overwritten) |
-| `GET` | `/api/v1/250718221-250220258/users/{id}` | Public profile + for-sale/sold counts + rating |
-| `GET` | `/api/v1/250718221-250220258/users/{id}/reviews` | Reviews this user received + average score (paginated) |
-| `GET` | `/api/v1/250718221-250220258/users/{id}/comments` | Profile comment board (paginated) |
-| `POST` | `/api/v1/250718221-250220258/users/{id}/comments` | Comment once signed in; body `{body}` |
-| `DELETE` | `/api/v1/250718221-250220258/users/{id}/comments/{commentId}` | Delete/hide a comment (author/profile owner/admin) |
+| `POST` | `/api/250718221-250220258/v1/orders/{id}/review` | Review an order (buyer only, the order must be `completed`, one review per order) |
+| `POST` | `/api/250718221-250220258/v1/reviews/{id}/reply` | Seller replies to a review (body `{reply}`, can be overwritten) |
+| `GET` | `/api/250718221-250220258/v1/users/{id}` | Public profile + for-sale/sold counts + rating |
+| `GET` | `/api/250718221-250220258/v1/users/{id}/reviews` | Reviews this user received + average score (paginated) |
+| `GET` | `/api/250718221-250220258/v1/users/{id}/comments` | Profile comment board (paginated) |
+| `POST` | `/api/250718221-250220258/v1/users/{id}/comments` | Comment once signed in; body `{body}` |
+| `DELETE` | `/api/250718221-250220258/v1/users/{id}/comments/{commentId}` | Delete/hide a comment (author/profile owner/admin) |
 
 ### Admin
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/v1/250718221-250220258/admin/users` | User list, supports `search`, `page`, `per_page` |
-| `PATCH` | `/api/v1/250718221-250220258/admin/users/{id}` | Change `is_admin` / `is_active` |
-| `GET` | `/api/v1/250718221-250220258/admin/reviews` | Review list (including hidden ones) |
-| `PATCH` | `/api/v1/250718221-250220258/admin/reviews/{id}` | `{is_hidden}` hides/restores a review |
-| `GET` | `/api/v1/250718221-250220258/admin/product-comments` | Listing comment list (including hidden ones) |
-| `PATCH` | `/api/v1/250718221-250220258/admin/product-comments/{id}` | Hide/restore a listing comment |
-| `GET` | `/api/v1/250718221-250220258/admin/profile-comments` | Profile comment list (including hidden ones) |
-| `PATCH` | `/api/v1/250718221-250220258/admin/profile-comments/{id}` | Hide/restore a profile comment |
+| `GET` | `/api/250718221-250220258/v1/admin/users` | User list, supports `search`, `page`, `per_page` |
+| `PATCH` | `/api/250718221-250220258/v1/admin/users/{id}` | Change `is_admin` / `is_active` |
+| `GET` | `/api/250718221-250220258/v1/admin/reviews` | Review list (including hidden ones) |
+| `PATCH` | `/api/250718221-250220258/v1/admin/reviews/{id}` | `{is_hidden}` hides/restores a review |
+| `GET` | `/api/250718221-250220258/v1/admin/product-comments` | Listing comment list (including hidden ones) |
+| `PATCH` | `/api/250718221-250220258/v1/admin/product-comments/{id}` | Hide/restore a listing comment |
+| `GET` | `/api/250718221-250220258/v1/admin/profile-comments` | Profile comment list (including hidden ones) |
+| `PATCH` | `/api/250718221-250220258/v1/admin/profile-comments/{id}` | Hide/restore a profile comment |
 
 Constraints: you cannot disable or demote yourself; the system always keeps at least one account that
-is both enabled and an admin. A disabled user is logged out automatically on the next request, and
+is both enabled and an admin. A disabled user's existing token is rejected on the next request, and
 login returns 403 `account_disabled`.
 
 ### Other
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/v1/250718221-250220258/health` | Health check (PHP version + database version + time) |
-| `GET` | `/api/v1/250718221-250220258/stats` | Home page stats (for sale / sold / users / order count) |
+| `GET` | `/api/250718221-250220258/v1/health` | Health check (PHP version + database version + time) |
+| `GET` | `/api/250718221-250220258/v1/stats` | Home page stats (for sale / sold / users / order count) |
 
 ### Status Code Conventions
 
@@ -378,7 +384,7 @@ unchanged; 8 parent categories were added, of which Furniture / Beauty & Skincar
 Accessories have no children yet.
 
 009 added `image_blob` (LONGBLOB) and `image_mime` to `products`: newly uploaded images keep both the
-file and the BLOB, and the 111 old listings are not backfilled; `GET /api/v1/250718221-250220258/products/{id}/image`
+file and the BLOB, and the 111 old listings are not backfilled; `GET /api/250718221-250220258/v1/products/{id}/image`
 falls back to the `image_path` file when the BLOB is empty, and the response carries
 `Cache-Control: public, max-age=86400`.
 
@@ -406,11 +412,11 @@ at 1. That is a trade-off of the original design, kept as is.
 | **Status filter returned 500** | The code queried `products.status`, a column the table did not have, so `ERRMODE_EXCEPTION` produced a blank page | Schema and code now agree |
 | **Hard-coded credentials** | `db_connect.php` hard-coded the root password | The demo project standardises on the simple password `123456` (written out in the README); `DB_PASSWORD` / `config.local.php` can override it, and it must be changed before going live |
 | **Plaintext seed accounts** | The dump contained `('admin','admin','admin@admin.com1')` | Everything is bcrypt-hashed; plaintext only appears in the README's demo account table |
-| **Reflected XSS** | `value="<?php echo $_POST['UserName'];?>"` | Everything in the front end goes through `esc()`; the old pages under `legacy/` are isolated |
-| **Session fixation** | Login did not rotate the session id | `session_regenerate_id(true)` |
+| **Reflected XSS** | `value="<?php echo $_POST['UserName'];?>"` | Everything in the front end goes through `esc()`; the old pages were removed |
+| **Session-based auth** | PHP session cookie, no token expiry/revocation | Stateless **bearer tokens**: 256-bit random token, SHA-256 hash at rest, expiry + revocation checks, role guards |
 | **Error details leaked** | `$e->getMessage()` was echoed straight back | 500 returns only a generic message; details go to `error_log` |
 | **Dangling include** | `include login_register.php` (a file that did not exist) | Removed |
-| **Duplicate implementation** | Two registration paths (`Check/` + `LeeLapYuen.php`) coexisted | Unified in the API layer (`registerUser` in `src/Api/Create.php`); the old code moved to `legacy/` |
+| **Duplicate implementation** | Two registration paths (`Check/` + `LeeLapYuen.php`) coexisted | Unified in the API layer (`registerUser` in `src/Api/Create.php`); the old code was removed |
 
 ### Newly Added Features
 
@@ -438,10 +444,12 @@ at 1. That is a trade-off of the original design, kept as is.
 - Checkout goes through `Database::transaction()`; `rowCount()` from
   `UPDATE ... WHERE is_sold = 0` serves as an optimistic lock, so when two people buy the same listing
   at once the second gets a 409 instead of a double sale
-- Changing the password requires the current password and `session_regenerate_id(true)`; changing the
-  email requires the current password too
-- A disabled account is logged out automatically inside `Auth::user()`; admins cannot disable or demote
-  themselves, and at least one enabled admin is always kept
+- Changing the password requires the current password (and re-hashes it); changing the email requires
+  the current password too
+- A disabled account is rejected by the bearer-token resolver inside `Auth::user()`; admins cannot
+  disable or demote themselves, and at least one enabled admin is always kept
+- The REST API is served by **Flight PHP** (`composer.json` → `flightphp/core` ^3.0); the SPA prefix
+  ``/api/250718221-250220258/v1`` carries both student IDs
 - Uploads use `finfo` for the real MIME type + a second `getimagesize()` check + random filenames,
   which blocks "renamed .php images"
 
@@ -449,8 +457,10 @@ at 1. That is a trade-off of the original design, kept as is.
 
 ## Known Limitations
 
-- **No CSRF token**. Mitigated for now by a `SameSite=Lax` cookie. Because this is a same-origin SPA
-  that only runs locally, the risk is limited; a public deployment should add tokens.
+- **Tokens live in `localStorage`**, so the SPA relies on output escaping (`esc()`) to prevent XSS;
+  there is no refresh token and no admin "revoke all sessions" screen (logout only revokes the current token).
+- **No CSRF token is needed** for the bearer-token API because the browser does not attach the token
+  automatically; the old session cookie is gone.
 - **No cursor version of pagination**. `LIMIT/OFFSET` degrades on large data sets; at this scale it
   does not matter.
 - **Each second-hand listing exists once**, so `quantity` in the cart and in orders is fixed at 1;
@@ -468,11 +478,15 @@ at 1. That is a trade-off of the original design, kept as is.
 
 ## Production Deployment (Apache)
 
-1. Point `public/` at the DocumentRoot, enable `mod_rewrite` and `mod_headers`
+1. Point `public/` at the DocumentRoot, enable `mod_rewrite`, `mod_headers` and `CGIPassAuth` (so Apache
+   passes the `Authorization` header to PHP — `public/.htaccess` already sets `CGIPassAuth On`)
 2. Set the environment variables: `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `APP_DEBUG=0`
-3. `chmod 755 public/uploads` (must be writable)
-4. Make sure `public/.htaccess` takes effect (`AllowOverride All`)
-5. Put the eBay App ID and Cert ID in `config/config.local.php`, or export `EBAY_CLIENT_ID` and
+3. Run `composer install --no-dev` at the project root (Flight PHP) and apply
+   `migrations/024_auth_tokens.sql` to an existing database
+4. Make `public/uploads/` writable by Apache, for example
+   `chown -R www-data:www-data public/uploads && chmod -R 775 public/uploads`
+5. Make sure `public/.htaccess` takes effect (`AllowOverride All`)
+6. Put the eBay App ID and Cert ID in `config/config.local.php`, or export `EBAY_CLIENT_ID` and
    `EBAY_CLIENT_SECRET`; the endpoint stays `{"data": null}` until one of them is set
 
 If you can only deploy in a subdirectory, change `RewriteBase` in `public/.htaccess`.

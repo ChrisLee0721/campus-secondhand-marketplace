@@ -44,8 +44,8 @@ function login(): never
         throw new ApiException(403, 'account_disabled', 'Account disabled. Please contact an admin.');
     }
 
-    Auth::login($user);
-    Response::json(User::publicView($user, true));
+    $token = Auth::login($user);
+    Response::json(Auth::tokenPayload($user, $token));
 }
 
 /** Return the signed-in user, or null for a guest. */

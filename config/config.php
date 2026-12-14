@@ -38,7 +38,7 @@ $config = [
         'mime'     => ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
     ],
 
-    // eBay Browse API keyset, used by GET /api/v1/products/{id}/ebay-price.
+    // eBay Browse API keyset, used by GET /api/v1/250718221-250220258/products/{id}/ebay-price.
     // The live values are never committed: put them in config.local.php, or set the
     // EBAY_CLIENT_ID / EBAY_CLIENT_SECRET environment variables. With neither set the
     // endpoint answers {"data": null} and the page simply hides the eBay line.

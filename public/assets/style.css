@@ -1303,3 +1303,27 @@ a:hover {
 .admin-table .tag {
   white-space: nowrap;
 }
+
+.team-bar {
+  position: fixed;
+  left: var(--sidebar-w);
+  right: 0;
+  bottom: 0;
+  z-index: 80;
+  padding: .4rem 1rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: .72rem;
+  letter-spacing: .04em;
+  text-align: center;
+  pointer-events: none;
+}
+
+body { padding-bottom: 2.2rem; }
+.toast { bottom: 2.9rem; }
+
+@media (max-width: 900px) {
+  .team-bar { left: 0; }
+}

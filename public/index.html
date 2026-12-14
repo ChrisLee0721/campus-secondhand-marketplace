@@ -913,6 +913,25 @@
       margin-top: 7px;
     }
   }
+
+  .team-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    padding: 9px 16px;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-align: center;
+  }
+
+  body {
+    padding-bottom: 42px;
+  }
 </style>
 </head>
 <body>
@@ -1175,7 +1194,7 @@
           </div>
           <div class="footer-block">
             <dt class="mono">CONTACT</dt>
-            <dd>editorial@campmarket.hk<br>@campmarket.hk</dd>
+            <dd>250718221@stu.vtc.edu.hk<br>250220258@stu.vtc.edu.hk</dd>
           </div>
         </dl>
       </div>
@@ -1186,6 +1205,8 @@
       <a href="#top">BACK TO TOP &uarr;</a>
     </div>
   </footer>
+
+  <footer class="team-bar mono">LEE Lap Yuen 250718221 &middot; LAU Chun Lam 250220258</footer>
 
   <script>
     const filters = document.querySelectorAll('[data-filter]');

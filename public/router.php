@@ -7,7 +7,7 @@
  *
  * Behaviour:
  *   1. A real file under public/ is served by the built-in server itself.
- *   2. /api/v1/* goes to public/api/index.php.
+ *   2. /api/v1/250718221-250220258/* goes to public/api/index.php.
  *   3. / serves the archive portal, /market serves the market single page app.
  *   4. Anything else is a 404.
  *

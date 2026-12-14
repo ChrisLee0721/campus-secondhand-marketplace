@@ -18,7 +18,7 @@
 
 /* ============================ 1. Basic utilities ============================ */
 
-const API = '/api/v1';
+const API = '/api/v1/250718221-250220258';
 
 /** HTML escape. Every dynamic value injected into innerHTML must pass through here. */
 function esc(value) {
@@ -100,7 +100,7 @@ function imgTag(src, alt, cls) {
 
 /** All product images go through /products/{id}/image: new images read a BLOB, legacy ones fall back to server files. */
 function productImageUrl(id) {
-  return '/api/v1/products/' + encodeURIComponent(id) + '/image';
+  return API + '/products/' + encodeURIComponent(id) + '/image';
 }
 
 function productImgTag(id, src, alt) {

@@ -178,7 +178,7 @@ a `DB_PASSWORD` override.
 ### eBay Price Lookup
 
 Every listing page shows what comparable items fetch on eBay. The figure comes from
-`GET /api/v1/products/{id}/ebay-price`, which searches the eBay Browse API by the listing title,
+`GET /api/v1/250718221-250220258/products/{id}/ebay-price`, which searches the eBay Browse API by the listing title,
 takes the min/max of the returned prices and converts them to HKD.
 
 The keyset is not committed. Put the App ID and Cert ID in `config/config.local.php` — which
@@ -225,24 +225,24 @@ Unified envelope:
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/api/v1/auth/register` | Register; logs in automatically on success, returns 201 |
-| `POST` | `/api/v1/auth/login` | Log in |
-| `POST` | `/api/v1/auth/logout` | Log out, returns 204 |
-| `GET` | `/api/v1/auth/me` | Current user; returns `{"data":null}` when logged out (not 401) |
+| `POST` | `/api/v1/250718221-250220258/auth/register` | Register; logs in automatically on success, returns 201 |
+| `POST` | `/api/v1/250718221-250220258/auth/login` | Log in |
+| `POST` | `/api/v1/250718221-250220258/auth/logout` | Log out, returns 204 |
+| `GET` | `/api/v1/250718221-250220258/auth/me` | Current user; returns `{"data":null}` when logged out (not 401) |
 
 ```bash
 curl -c jar.txt -H 'Content-Type: application/json' \
   -d '{"email":"alice@example.com","password":"alice1234"}' \
-  http://localhost:8000/api/v1/auth/login
+  http://localhost:8000/api/v1/250718221-250220258/auth/login
 ```
 
 ### Account Settings
 
 | Method | Path | Notes |
 |---|---|---|
-| `PATCH` | `/api/v1/account` | Change `username` / `email` / `bio`; changing the email also needs `current_password` |
-| `POST` | `/api/v1/account/password` | `current_password` + `password` + `password_confirmation`; rotates the session id on success |
-| `POST` | `/api/v1/account/avatar` | `multipart/form-data`, field name `avatar`; reuses the image upload validation |
+| `PATCH` | `/api/v1/250718221-250220258/account` | Change `username` / `email` / `bio`; changing the email also needs `current_password` |
+| `POST` | `/api/v1/250718221-250220258/account/password` | `current_password` + `password` + `password_confirmation`; rotates the session id on success |
+| `POST` | `/api/v1/250718221-250220258/account/avatar` | `multipart/form-data`, field name `avatar`; reuses the image upload validation |
 
 `GET /auth/me` returns the current user's `email`, `avatar_path`, `is_admin` and `is_active`.
 
@@ -254,19 +254,19 @@ curl -c jar.txt -H 'Content-Type: application/json' \
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| `GET` | `/api/v1/products` | Public | List; see the query parameters below |
-| `GET` | `/api/v1/products/mine` | Signed in | My listings (including sold ones) |
-| `POST` | `/api/v1/products` | Signed in | Publish (accepts `multipart/form-data` for images) |
-| `GET` | `/api/v1/products/{id}` | Public | Detail (including the seller's rating) |
-| `GET` | `/api/v1/products/{id}/image` | Public | Listing image (BLOB; old data falls back to `image_path`; cached hard for 1 day) |
-| `GET` | `/api/v1/products/{id}/ebay-price` | Public | Market reference: min/max of comparable eBay listings, in USD and HKD; `{"data":null}` when eBay has no match (see below) |
-| `PATCH` / `PUT` / `POST` | `/api/v1/products/{id}` | Seller only | Edit (JSON via `PATCH` or `PUT`; multipart forms via `POST`, because PHP only parses files for POST) |
-| `DELETE` | `/api/v1/products/{id}` | Seller only | Delete (refused when orders exist) |
-| `GET` | `/api/v1/products/{id}/reviews` | Public | Reviews for this listing (paginated, including seller replies) |
-| `GET` | `/api/v1/products/{id}/comments` | Public | Listing comments (paginated, including seller replies) |
-| `POST` | `/api/v1/products/{id}/comments` | Signed in | Post a comment; body `{body, parent_id?}` |
-| `DELETE` | `/api/v1/products/{id}/comments/{commentId}` | Signed in | Delete/hide a comment (author/seller/admin) |
-| `GET` | `/api/v1/categories` | Public | Two-level categories (`parent_id`) + the number of listings for sale in each |
+| `GET` | `/api/v1/250718221-250220258/products` | Public | List; see the query parameters below |
+| `GET` | `/api/v1/250718221-250220258/products/mine` | Signed in | My listings (including sold ones) |
+| `POST` | `/api/v1/250718221-250220258/products` | Signed in | Publish (accepts `multipart/form-data` for images) |
+| `GET` | `/api/v1/250718221-250220258/products/{id}` | Public | Detail (including the seller's rating) |
+| `GET` | `/api/v1/250718221-250220258/products/{id}/image` | Public | Listing image (BLOB; old data falls back to `image_path`; cached hard for 1 day) |
+| `GET` | `/api/v1/250718221-250220258/products/{id}/ebay-price` | Public | Market reference: min/max of comparable eBay listings, in USD and HKD; `{"data":null}` when eBay has no match (see below) |
+| `PATCH` / `PUT` / `POST` | `/api/v1/250718221-250220258/products/{id}` | Seller only | Edit (JSON via `PATCH` or `PUT`; multipart forms via `POST`, because PHP only parses files for POST) |
+| `DELETE` | `/api/v1/250718221-250220258/products/{id}` | Seller only | Delete (refused when orders exist) |
+| `GET` | `/api/v1/250718221-250220258/products/{id}/reviews` | Public | Reviews for this listing (paginated, including seller replies) |
+| `GET` | `/api/v1/250718221-250220258/products/{id}/comments` | Public | Listing comments (paginated, including seller replies) |
+| `POST` | `/api/v1/250718221-250220258/products/{id}/comments` | Signed in | Post a comment; body `{body, parent_id?}` |
+| `DELETE` | `/api/v1/250718221-250220258/products/{id}/comments/{commentId}` | Signed in | Delete/hide a comment (author/seller/admin) |
+| `GET` | `/api/v1/250718221-250220258/categories` | Public | Two-level categories (`parent_id`) + the number of listings for sale in each |
 
 Query parameters: `page`, `per_page` (≤100), `category_id`, `search`,
 `min_price`, `max_price`, `status` (`new`/`used`/`damaged`),
@@ -275,26 +275,26 @@ Query parameters: `page`, `per_page` (≤100), `category_id`, `search`,
 When `category_id` is a parent category, the response includes listings from that category and all of its children.
 
 ```bash
-curl 'http://localhost:8000/api/v1/products?category_id=1&min_price=20&max_price=100&status=used'
+curl 'http://localhost:8000/api/v1/250718221-250220258/products?category_id=1&min_price=20&max_price=100&status=used'
 ```
 
 ### Cart
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/v1/cart` | Line items + total (unavailable listings are listed separately and left out of the total) |
-| `POST` | `/api/v1/cart` | Add; if it already exists the API just returns `created:false` (one entry per listing) |
-| `DELETE` | `/api/v1/cart/{id}` | Remove a single item |
-| `DELETE` | `/api/v1/cart` | Clear |
+| `GET` | `/api/v1/250718221-250220258/cart` | Line items + total (unavailable listings are listed separately and left out of the total) |
+| `POST` | `/api/v1/250718221-250220258/cart` | Add; if it already exists the API just returns `created:false` (one entry per listing) |
+| `DELETE` | `/api/v1/250718221-250220258/cart/{id}` | Remove a single item |
+| `DELETE` | `/api/v1/250718221-250220258/cart` | Clear |
 
 ### Orders
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/v1/orders?role=buyer\|seller` | What I bought / what I sold |
-| `POST` | `/api/v1/orders` | Check out the cart, creating `pending` orders; the body may carry `{"cart_ids":[...]}` |
-| `GET` | `/api/v1/orders/{id}` | Detail (buyer and seller only) |
-| `PATCH` | `/api/v1/orders/{id}` | Change status (state machine below) |
+| `GET` | `/api/v1/250718221-250220258/orders?role=buyer\|seller` | What I bought / what I sold |
+| `POST` | `/api/v1/250718221-250220258/orders` | Check out the cart, creating `pending` orders; the body may carry `{"cart_ids":[...]}` |
+| `GET` | `/api/v1/250718221-250220258/orders/{id}` | Detail (buyer and seller only) |
+| `PATCH` | `/api/v1/250718221-250220258/orders/{id}` | Change status (state machine below) |
 
 State machine: `pending → completed` (the **seller** confirms the sale) / `pending → cancelled` (the **buyer** cancels).
 Cancelling puts the listing back on sale (`is_sold` set back to 0). Only `completed` orders can be reviewed.
@@ -304,26 +304,26 @@ At checkout, cart entries that are already sold are skipped automatically; if no
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/api/v1/orders/{id}/review` | Review an order (buyer only, the order must be `completed`, one review per order) |
-| `POST` | `/api/v1/reviews/{id}/reply` | Seller replies to a review (body `{reply}`, can be overwritten) |
-| `GET` | `/api/v1/users/{id}` | Public profile + for-sale/sold counts + rating |
-| `GET` | `/api/v1/users/{id}/reviews` | Reviews this user received + average score (paginated) |
-| `GET` | `/api/v1/users/{id}/comments` | Profile comment board (paginated) |
-| `POST` | `/api/v1/users/{id}/comments` | Comment once signed in; body `{body}` |
-| `DELETE` | `/api/v1/users/{id}/comments/{commentId}` | Delete/hide a comment (author/profile owner/admin) |
+| `POST` | `/api/v1/250718221-250220258/orders/{id}/review` | Review an order (buyer only, the order must be `completed`, one review per order) |
+| `POST` | `/api/v1/250718221-250220258/reviews/{id}/reply` | Seller replies to a review (body `{reply}`, can be overwritten) |
+| `GET` | `/api/v1/250718221-250220258/users/{id}` | Public profile + for-sale/sold counts + rating |
+| `GET` | `/api/v1/250718221-250220258/users/{id}/reviews` | Reviews this user received + average score (paginated) |
+| `GET` | `/api/v1/250718221-250220258/users/{id}/comments` | Profile comment board (paginated) |
+| `POST` | `/api/v1/250718221-250220258/users/{id}/comments` | Comment once signed in; body `{body}` |
+| `DELETE` | `/api/v1/250718221-250220258/users/{id}/comments/{commentId}` | Delete/hide a comment (author/profile owner/admin) |
 
 ### Admin
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/v1/admin/users` | User list, supports `search`, `page`, `per_page` |
-| `PATCH` | `/api/v1/admin/users/{id}` | Change `is_admin` / `is_active` |
-| `GET` | `/api/v1/admin/reviews` | Review list (including hidden ones) |
-| `PATCH` | `/api/v1/admin/reviews/{id}` | `{is_hidden}` hides/restores a review |
-| `GET` | `/api/v1/admin/product-comments` | Listing comment list (including hidden ones) |
-| `PATCH` | `/api/v1/admin/product-comments/{id}` | Hide/restore a listing comment |
-| `GET` | `/api/v1/admin/profile-comments` | Profile comment list (including hidden ones) |
-| `PATCH` | `/api/v1/admin/profile-comments/{id}` | Hide/restore a profile comment |
+| `GET` | `/api/v1/250718221-250220258/admin/users` | User list, supports `search`, `page`, `per_page` |
+| `PATCH` | `/api/v1/250718221-250220258/admin/users/{id}` | Change `is_admin` / `is_active` |
+| `GET` | `/api/v1/250718221-250220258/admin/reviews` | Review list (including hidden ones) |
+| `PATCH` | `/api/v1/250718221-250220258/admin/reviews/{id}` | `{is_hidden}` hides/restores a review |
+| `GET` | `/api/v1/250718221-250220258/admin/product-comments` | Listing comment list (including hidden ones) |
+| `PATCH` | `/api/v1/250718221-250220258/admin/product-comments/{id}` | Hide/restore a listing comment |
+| `GET` | `/api/v1/250718221-250220258/admin/profile-comments` | Profile comment list (including hidden ones) |
+| `PATCH` | `/api/v1/250718221-250220258/admin/profile-comments/{id}` | Hide/restore a profile comment |
 
 Constraints: you cannot disable or demote yourself; the system always keeps at least one account that
 is both enabled and an admin. A disabled user is logged out automatically on the next request, and
@@ -333,8 +333,8 @@ login returns 403 `account_disabled`.
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/v1/health` | Health check (PHP version + database version + time) |
-| `GET` | `/api/v1/stats` | Home page stats (for sale / sold / users / order count) |
+| `GET` | `/api/v1/250718221-250220258/health` | Health check (PHP version + database version + time) |
+| `GET` | `/api/v1/250718221-250220258/stats` | Home page stats (for sale / sold / users / order count) |
 
 ### Status Code Conventions
 
@@ -378,7 +378,7 @@ unchanged; 8 parent categories were added, of which Furniture / Beauty & Skincar
 Accessories have no children yet.
 
 009 added `image_blob` (LONGBLOB) and `image_mime` to `products`: newly uploaded images keep both the
-file and the BLOB, and the 111 old listings are not backfilled; `GET /api/v1/products/{id}/image`
+file and the BLOB, and the 111 old listings are not backfilled; `GET /api/v1/250718221-250220258/products/{id}/image`
 falls back to the `image_path` file when the BLOB is empty, and the response carries
 `Cache-Control: public, max-age=86400`.
 

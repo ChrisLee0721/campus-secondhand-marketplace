@@ -4,7 +4,7 @@
 #  Point DocumentRoot at public/ and both entry points work:
 #      /            → index.html   (the archive portal)
 #      /market      → market.html  (the market single page app)
-#      /api/v1/xxx  → api/index.php
+#      /api/v1/250718221-250220258/xxx  → api/index.php
 #      /assets/*    → static files
 #
 #  If the app lives in a subdirectory (for example http://host/Server/),

@@ -12,7 +12,7 @@
 set -uo pipefail
 
 PORT="${1:-8000}"
-BASE="http://127.0.0.1:${PORT}/api/v1"
+BASE="http://127.0.0.1:${PORT}/api/v1/250718221-250220258"
 JAR_A="/tmp/cookies_alice.txt"     # alice's session
 JAR_B="/tmp/cookies_bob.txt"       # bob's session
 JAR_ANON="/tmp/cookies_anon.txt"

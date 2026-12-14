@@ -144,16 +144,16 @@ fi
 
 # smoke test
 say "smoke test"
-HEALTH=$(curl -sS "http://127.0.0.1:${PORT}/api/v1/health" 2>/dev/null || echo '{}')
+HEALTH=$(curl -sS "http://127.0.0.1:${PORT}/api/v1/250718221-250220258/health" 2>/dev/null || echo '{}')
 if echo "$HEALTH" | grep -q '"status":"ok"'; then
-    ok "GET /api/v1/health → ok"
+    ok "GET /api/v1/250718221-250220258/health → ok"
 else
     err "health check failed: $HEALTH"; exit 1
 fi
 
-PRODUCTS=$(curl -sS "http://127.0.0.1:${PORT}/api/v1/products?per_page=1" 2>/dev/null)
+PRODUCTS=$(curl -sS "http://127.0.0.1:${PORT}/api/v1/250718221-250220258/products?per_page=1" 2>/dev/null)
 TOTAL=$(echo "$PRODUCTS" | grep -oE '"total":[0-9]+' | head -1 | cut -d: -f2)
-ok "GET /api/v1/products → total=${TOTAL:-?}"
+ok "GET /api/v1/250718221-250220258/products → total=${TOTAL:-?}"
 
 cat <<EOF
 
@@ -162,7 +162,7 @@ cat <<EOF
 ============================================================
 
   Front end     http://localhost:${PORT}/
-  API           http://localhost:${PORT}/api/v1/health
+  API           http://localhost:${PORT}/api/v1/250718221-250220258/health
 
   Demo accounts (see migrations/002_seed.sql)
       admin@example.com / admin1234

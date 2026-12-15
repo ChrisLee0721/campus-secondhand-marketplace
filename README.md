@@ -233,6 +233,10 @@ Unified envelope:
              "details": { "email": "not a valid email address" } } }
 ```
 
+### Machine-readable specification
+
+[`docs/openapi.yaml`](docs/openapi.yaml) is the complete OpenAPI 3.0.3 description of the REST API: **61 operations across 49 path items**, reused schemas, the bearer security scheme, request bodies, response envelopes and error shapes. Every path includes `/api/250718221-250220258/v1`, so the student-ID prefix is visible in the specification itself. Open it in Swagger Editor, Swagger UI, Postman or Insomnia.
+
 ### Authentication (bearer tokens)
 
 All endpoints are under `/api/250718221-250220258/v1` — the two student IDs are part of every API URL,

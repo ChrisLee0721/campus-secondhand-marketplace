@@ -1,0 +1,3589 @@
+# Campus Market REST API — OpenAPI 3.0.3
+# Source of truth: Flight routes in public/api/index.php. Every path carries both student IDs.
+openapi: 3.0.3
+info:
+  title: Campus Market REST API
+  version: 1.0.0
+  description: >-
+    REST API for the Campus Market second-hand student marketplace, built with Flight PHP 3, MariaDB and bearer-token
+    authentication.
+
+
+    Every endpoint path starts with the student-ID prefix `/api/250718221-250220258/v1`. Protected endpoints require
+    `Authorization: Bearer <token>`; login and registration issue a 64-character opaque token whose SHA-256 hash is
+    stored server-side. Successful responses use the envelope `{ "data": ... }` plus `meta` for paginated collections;
+    failures use `{ "error": { "code", "message", "details" } }`.
+servers:
+  - url: /
+    description: Current host (same-origin)
+  - url: http://192.168.125.128
+    description: Local Ubuntu VM demo server
+tags:
+  - name: Health
+    description: Liveness and version checks.
+  - name: Auth
+    description: Registration, login and bearer-token lifecycle.
+  - name: Account
+    description: Current user's profile, password and avatar.
+  - name: Catalog
+    description: Public categories and counters.
+  - name: Products
+    description: Listings, filters, images, comments and reports.
+  - name: Users
+    description: Public profiles, reviews, comments and wallet withdrawal.
+  - name: Cart
+    description: Current user's shopping cart.
+  - name: Orders
+    description: Checkout, escrow payment, confirmation and reviews.
+  - name: Admin
+    description: Role-guarded administrative operations.
+paths:
+  /api/250718221-250220258/v1/health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Returns API status, PHP version, MariaDB version and the current server time.
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: API is healthy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthEnvelope"
+  /api/250718221-250220258/v1/stats:
+    get:
+      tags:
+        - Catalog
+      summary: Marketplace counters
+      operationId: getStats
+      security: []
+      responses:
+        "200":
+          description: Counters shown on the home page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsEnvelope"
+  /api/250718221-250220258/v1/categories:
+    get:
+      tags:
+        - Catalog
+      summary: List categories
+      description: Returns the category tree with live listing counts.
+      operationId: listCategories
+      security: []
+      responses:
+        "200":
+          description: Categories.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryListEnvelope"
+  /api/250718221-250220258/v1/auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Create an account and issue a bearer token
+      operationId: registerUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Account created; token issued.
+          headers:
+            Location:
+              description: Relative URL of the created resource.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenEnvelope"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Log in and issue a bearer token
+      description: On success the plaintext token is returned once. The server stores only its SHA-256 hash.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenEnvelope"
+        "401":
+          $ref: "#/components/responses/InvalidCredentials"
+        "403":
+          $ref: "#/components/responses/AccountDisabled"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/auth/forgot-password:
+    post:
+      tags:
+        - Auth
+      summary: Request a password-reset code
+      description: This demo environment returns the six-digit code in the response. Unknown emails receive a legacy bare
+        message object.
+      operationId: requestPasswordReset
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "200":
+          description: Reset response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgotPasswordResponse"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/auth/reset-password:
+    post:
+      tags:
+        - Auth
+      summary: Reset a password with a code
+      operationId: resetPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: Password changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageEnvelope"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: Revoke the current bearer token
+      description: Requires a bearer token and marks that token revoked. Other tokens for the same user stay valid.
+      operationId: logout
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Token revoked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/250718221-250220258/v1/auth/me:
+    get:
+      tags:
+        - Auth
+      summary: Get the signed-in user
+      description: Returns null for a guest. An absent token is treated as guest; the endpoint does not fail on an invalid token.
+      operationId: getMe
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user or null.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPrivateOrNullEnvelope"
+  /api/250718221-250220258/v1/account:
+    patch:
+      tags:
+        - Account
+      summary: Update the current profile
+      description: Changing email requires the current password. All fields are optional but the request must contain a
+        profile field.
+      operationId: updateAccount
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAccountRequest"
+      responses:
+        "200":
+          description: Profile updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPrivateEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/account/password:
+    post:
+      tags:
+        - Account
+      summary: Change the current password
+      operationId: changePassword
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "204":
+          description: Password changed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/account/avatar:
+    post:
+      tags:
+        - Account
+      summary: Upload an avatar
+      operationId: updateAvatar
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AvatarUploadRequest"
+      responses:
+        "200":
+          description: Avatar updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPrivateEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/products/mine:
+    get:
+      tags:
+        - Products
+      summary: List the current user's listings
+      operationId: listMyProducts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 12, maximum 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 12
+      responses:
+        "200":
+          description: The user's products, including sold ones.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductCollectionEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/250718221-250220258/v1/products:
+    get:
+      tags:
+        - Products
+      summary: Browse, search and filter listings
+      operationId: listProducts
+      security: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 12, maximum 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 12
+        - name: status
+          in: query
+          required: false
+          description: Item condition filter.
+          schema:
+            type: string
+            enum:
+              - new
+              - used
+              - damaged
+        - name: category_id
+          in: query
+          required: false
+          description: Category id; 0 means all.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: seller_id
+          in: query
+          required: false
+          description: Seller id; 0 means all.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: search
+          in: query
+          required: false
+          description: Free-text search across titles and descriptions.
+          schema:
+            type: string
+        - name: min_price
+          in: query
+          required: false
+          description: Minimum price.
+          schema:
+            type: number
+        - name: max_price
+          in: query
+          required: false
+          description: Maximum price.
+          schema:
+            type: number
+        - name: include_sold
+          in: query
+          required: false
+          description: Set to 1 to include sold listings.
+          schema:
+            type: string
+            enum:
+              - "0"
+              - "1"
+            default: "0"
+      responses:
+        "200":
+          description: Paginated listings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductCollectionEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    post:
+      tags:
+        - Products
+      summary: Publish a listing
+      description: Send JSON or multipart form data. If a file is uploaded it is stored in image_blob; otherwise image_path
+        may be an external URL.
+      operationId: createProduct
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreateProductForm"
+      responses:
+        "201":
+          description: Listing created.
+          headers:
+            Location:
+              description: Relative URL of the created resource.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/products/{id}/report:
+    post:
+      tags:
+        - Products
+      summary: Report a listing
+      operationId: reportProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportProductRequest"
+      responses:
+        "201":
+          description: Report created.
+          headers:
+            Location:
+              description: Relative URL of the created resource.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/products/{id}/reviews:
+    get:
+      tags:
+        - Products
+      summary: List reviews for a listing
+      operationId: listProductReviews
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 10, maximum 50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Paginated reviews.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewCollectionEnvelope"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/250718221-250220258/v1/products/{id}/comments:
+    get:
+      tags:
+        - Products
+      summary: List listing comments and replies
+      operationId: listProductComments
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 10, maximum 50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Paginated comments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductCommentCollectionEnvelope"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - Products
+      summary: Comment on a listing
+      operationId: createProductComment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductCommentRequest"
+      responses:
+        "201":
+          description: Comment created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/products/{id}/comments/{commentId}:
+    delete:
+      tags:
+        - Products
+      summary: Hide a listing comment
+      operationId: deleteProductComment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+        - name: commentId
+          in: path
+          required: true
+          description: Numeric comment identifier.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Comment hidden.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/250718221-250220258/v1/products/{id}/image:
+    get:
+      tags:
+        - Products
+      summary: Fetch the listing image
+      operationId: readProductImage
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Binary image (image_blob first, else the stored upload file).
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "302":
+          description: Redirect to an external image URL when the listing uses image_path.
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/250718221-250220258/v1/products/{id}/ebay-price:
+    get:
+      tags:
+        - Products
+      summary: Estimate a market price from eBay
+      operationId: getEbayPrice
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Price estimate, or null when no eBay keys/listings are available.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EbayPriceEnvelope"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/250718221-250220258/v1/products/{id}:
+    get:
+      tags:
+        - Products
+      summary: Read one listing
+      operationId: readProduct
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Listing with seller rating and level.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductDetailEnvelope"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Products
+      summary: Update a listing
+      description: Owner only. Sold listings cannot be edited. PATCH, PUT and POST are equivalent for this endpoint.
+      operationId: updateProductPatch
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UpdateProductForm"
+      responses:
+        "200":
+          description: Listing updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    put:
+      tags:
+        - Products
+      summary: Update a listing
+      description: Owner only. Sold listings cannot be edited. PATCH, PUT and POST are equivalent for this endpoint.
+      operationId: updateProductPut
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UpdateProductForm"
+      responses:
+        "200":
+          description: Listing updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      tags:
+        - Products
+      summary: Update a listing
+      description: Owner only. Sold listings cannot be edited. PATCH, PUT and POST are equivalent for this endpoint.
+      operationId: updateProductPost
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UpdateProductForm"
+      responses:
+        "200":
+          description: Listing updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      tags:
+        - Products
+      summary: Delete a listing
+      description: Owner only. Deleting a listing that has order records is rejected with 409.
+      operationId: deleteProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Listing deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/250718221-250220258/v1/users/{id}/reviews:
+    get:
+      tags:
+        - Users
+      summary: List reviews received by a user
+      operationId: listSellerReviews
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User id.
+          schema:
+            type: integer
+            minimum: 1
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 10, maximum 50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: role
+          in: query
+          required: false
+          description: "Review direction: seller reviews (buyer_to_seller) or buyer reviews (seller_to_buyer)."
+          schema:
+            type: string
+            enum:
+              - seller
+              - buyer
+            default: seller
+      responses:
+        "200":
+          description: Rating aggregate and paginated reviews.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellerReviewsEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/250718221-250220258/v1/users/{id}/comments:
+    get:
+      tags:
+        - Users
+      summary: List user profile comments
+      operationId: listProfileComments
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User id.
+          schema:
+            type: integer
+            minimum: 1
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 10, maximum 50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Paginated comments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileCommentCollectionEnvelope"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - Users
+      summary: Comment on a user profile
+      operationId: createProfileComment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProfileCommentRequest"
+      responses:
+        "201":
+          description: Comment created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/users/{id}/comments/{commentId}:
+    delete:
+      tags:
+        - Users
+      summary: Hide a profile comment
+      operationId: deleteProfileComment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User id.
+          schema:
+            type: integer
+            minimum: 1
+        - name: commentId
+          in: path
+          required: true
+          description: Numeric comment identifier.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Comment hidden.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/250718221-250220258/v1/users/withdraw:
+    post:
+      tags:
+        - Users
+      summary: Withdraw available balance
+      operationId: withdrawFunds
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawRequest"
+      responses:
+        "200":
+          description: Withdrawal completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/users/{id}:
+    get:
+      tags:
+        - Users
+      summary: Read a public profile
+      description: Returns public fields plus counts and ratings. Email and account fields are added only when the caller is
+        this user.
+      operationId: readUser
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: User profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfileEnvelope"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/250718221-250220258/v1/admin/users:
+    get:
+      tags:
+        - Admin
+      summary: List all users (admin)
+      operationId: adminListUsers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 20, maximum 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: search
+          in: query
+          required: false
+          description: Search by username or email.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paginated users.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserAdminCollectionEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/250718221-250220258/v1/admin/users/{id}:
+    patch:
+      tags:
+        - Admin
+      summary: Update a user's role or status (admin)
+      description: An admin cannot disable themselves or remove their own admin role, and the last active admin cannot be
+        demoted or disabled.
+      operationId: adminUpdateUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUpdateUserRequest"
+      responses:
+        "200":
+          description: User updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserAdminEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/admin/products:
+    get:
+      tags:
+        - Admin
+      summary: List products including hidden and sold (admin)
+      operationId: adminListProducts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 20, maximum 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          required: false
+          description: Filter by availability. Empty means all.
+          schema:
+            type: string
+            enum:
+              - ""
+              - available
+              - sold
+              - hidden
+            default: ""
+      responses:
+        "200":
+          description: Paginated products.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductAdminCollectionEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/250718221-250220258/v1/admin/products/{id}:
+    patch:
+      tags:
+        - Admin
+      summary: Hide or unhide a product (admin)
+      operationId: adminUpdateProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HiddenFlagRequest"
+      responses:
+        "200":
+          description: Product updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductAdminEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      tags:
+        - Admin
+      summary: Delete a product (admin)
+      operationId: adminDeleteProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Product deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/250718221-250220258/v1/admin/orders:
+    get:
+      tags:
+        - Admin
+      summary: List orders by escrow status (admin)
+      operationId: adminListOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 20, maximum 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: escrow_status
+          in: query
+          required: false
+          description: Escrow state filter. Empty means all states.
+          schema:
+            type: string
+            enum:
+              - held
+              - released
+              - refunded
+              - unpaid
+              - ""
+            default: held
+      responses:
+        "200":
+          description: Paginated orders.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCollectionEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/250718221-250220258/v1/admin/orders/{id}/release:
+    post:
+      tags:
+        - Admin
+      summary: Release held escrow to the seller (admin)
+      operationId: adminReleaseOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Order released.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/250718221-250220258/v1/admin/orders/{id}/refund:
+    post:
+      tags:
+        - Admin
+      summary: Refund held escrow to the buyer (admin)
+      operationId: adminRefundOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Order refunded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/250718221-250220258/v1/admin/reports:
+    get:
+      tags:
+        - Admin
+      summary: List product reports (admin)
+      operationId: adminListReports
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 10, maximum 50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Paginated reports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportCollectionEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/250718221-250220258/v1/admin/reports/{id}:
+    patch:
+      tags:
+        - Admin
+      summary: Resolve or dismiss a report (admin)
+      operationId: adminUpdateReport
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Report id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUpdateReportRequest"
+      responses:
+        "200":
+          description: Report updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/admin/reviews:
+    get:
+      tags:
+        - Admin
+      summary: List reviews (admin)
+      operationId: adminListReviews
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 10, maximum 50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Paginated reviews.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewCollectionEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/250718221-250220258/v1/admin/reviews/{id}:
+    patch:
+      tags:
+        - Admin
+      summary: Hide or unhide a review (admin)
+      operationId: adminUpdateReview
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Review id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HiddenFlagRequest"
+      responses:
+        "200":
+          description: Review updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/admin/product-comments:
+    get:
+      tags:
+        - Admin
+      summary: List product comments (admin)
+      operationId: adminListProductComments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 10, maximum 50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Paginated product comments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductCommentCollectionEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/250718221-250220258/v1/admin/product-comments/{id}:
+    patch:
+      tags:
+        - Admin
+      summary: Hide or unhide a product comment (admin)
+      operationId: adminUpdateProductComment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Comment id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HiddenFlagRequest"
+      responses:
+        "200":
+          description: Comment updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductCommentEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/admin/profile-comments:
+    get:
+      tags:
+        - Admin
+      summary: List profile comments (admin)
+      operationId: adminListProfileComments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Page size (default 10, maximum 50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Paginated profile comments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileCommentCollectionEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/250718221-250220258/v1/admin/profile-comments/{id}:
+    patch:
+      tags:
+        - Admin
+      summary: Hide or unhide a profile comment (admin)
+      operationId: adminUpdateProfileComment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Comment id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HiddenFlagRequest"
+      responses:
+        "200":
+          description: Comment updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileCommentEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/cart:
+    get:
+      tags:
+        - Cart
+      summary: Read the current cart
+      operationId: listCart
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Cart summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags:
+        - Cart
+      summary: Add a listing to the cart
+      description: The first add returns 201; adding the same listing again returns 200 and the existing cart row. Own
+        products are rejected with 400 and sold products with 409.
+      operationId: addCartItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCartItemRequest"
+      responses:
+        "200":
+          description: Item was already in the cart.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartAddEnvelope"
+        "201":
+          description: Item added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartAddEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      tags:
+        - Cart
+      summary: Clear the cart
+      operationId: clearCart
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Cart cleared.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/250718221-250220258/v1/cart/{id}:
+    delete:
+      tags:
+        - Cart
+      summary: Remove one cart item
+      operationId: removeCartItem
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Cart item id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Cart item removed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/250718221-250220258/v1/orders:
+    get:
+      tags:
+        - Orders
+      summary: List the current user's orders
+      operationId: listOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: role
+          in: query
+          required: false
+          description: Which side of the order to list. Any value other than seller lists purchases.
+          schema:
+            type: string
+            enum:
+              - buyer
+              - seller
+            default: buyer
+      responses:
+        "200":
+          description: Orders (not paginated).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderListEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags:
+        - Orders
+      summary: Check out the cart or selected cart items
+      description: Runs in a transaction, rejects products that are already sold with 409 and creates one pending order per
+        item. A 10% platform fee is recorded; the seller receives 90% on release.
+      operationId: createOrder
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+      responses:
+        "201":
+          description: Orders created.
+          headers:
+            Location:
+              description: Relative URL of the created resource.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/orders/{id}:
+    get:
+      tags:
+        - Orders
+      summary: Read one order
+      operationId: readOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Orders
+      summary: Update an order status
+      description: Buyer or seller. Same-status requests are idempotent. Only an unpaid pending order can be cancelled, and
+        only by its buyer.
+      operationId: updateOrderStatus
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrderStatusRequest"
+      responses:
+        "200":
+          description: Order updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/orders/{id}/pay:
+    post:
+      tags:
+        - Orders
+      summary: Pay for an order into escrow
+      operationId: payOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Payment accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/250718221-250220258/v1/orders/{id}/confirm:
+    post:
+      tags:
+        - Orders
+      summary: Confirm receipt and release escrow
+      operationId: confirmOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order id.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Order confirmed and escrow released.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/250718221-250220258/v1/orders/{id}/review:
+    post:
+      tags:
+        - Orders
+      summary: Review a completed order
+      description: Buyer or seller of a completed order; a cancelled order cannot be reviewed. Each direction can be reviewed once.
+      operationId: createReview
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReviewRequest"
+      responses:
+        "201":
+          description: Review created.
+          headers:
+            Location:
+              description: Relative URL of the created resource.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/250718221-250220258/v1/reviews/{id}/reply:
+    post:
+      tags:
+        - Orders
+      summary: Reply to a review as the seller
+      description: Only the seller of the reviewed order may reply; a second reply replaces the first.
+      operationId: replyToReview
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Review id.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplyReviewRequest"
+      responses:
+        "200":
+          description: Reply saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Opaque 64-character hexadecimal token
+      description: "Send `Authorization: Bearer <token>`. Tokens expire after 86400 seconds by default and can be revoked by
+        logout."
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              description: Machine-readable error code.
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+              description: Optional field-level details, usually field name to message.
+    Pagination:
+      type: object
+      required:
+        - page
+        - per_page
+        - total
+        - total_pages
+      properties:
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        total_pages:
+          type: integer
+    Rating:
+      type: object
+      required:
+        - count
+        - average
+      properties:
+        count:
+          type: integer
+        average:
+          type: number
+          nullable: true
+          description: Average rating rounded to two decimals.
+    Product:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - price
+        - category_id
+        - category_name
+        - status
+        - image_path
+        - seller_id
+        - seller_name
+        - seller_avatar_path
+        - seller_last_active_at
+        - seller_meetup_address
+        - is_sold
+        - created_at
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price:
+          type: number
+        category_id:
+          type: integer
+          nullable: true
+        category_name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - new
+            - used
+            - damaged
+        image_path:
+          type: string
+          nullable: true
+        seller_id:
+          type: integer
+        seller_name:
+          type: string
+          nullable: true
+        seller_avatar_path:
+          type: string
+          nullable: true
+        seller_last_active_at:
+          type: string
+          nullable: true
+        seller_meetup_address:
+          type: string
+          nullable: true
+        is_sold:
+          type: boolean
+        created_at:
+          type: string
+    ProductDetail:
+      allOf:
+        - $ref: "#/components/schemas/Product"
+        - type: object
+          required:
+            - seller_rating
+            - seller_level
+          properties:
+            seller_rating:
+              $ref: "#/components/schemas/Rating"
+            seller_level:
+              type: integer
+    ProductAdmin:
+      type: object
+      required:
+        - id
+        - title
+        - price
+        - image_path
+        - is_sold
+        - is_hidden
+        - seller_id
+        - seller_name
+        - seller_email
+        - created_at
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        price:
+          type: number
+        image_path:
+          type: string
+          nullable: true
+        is_sold:
+          type: boolean
+        is_hidden:
+          type: boolean
+        seller_id:
+          type: integer
+        seller_name:
+          type: string
+          nullable: true
+        seller_email:
+          type: string
+        created_at:
+          type: string
+    UserPublic:
+      type: object
+      required:
+        - id
+        - username
+        - avatar_path
+        - bio
+        - created_at
+        - last_active_at
+        - meetup_address
+        - level
+        - seller_level
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        avatar_path:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        last_active_at:
+          type: string
+          nullable: true
+        meetup_address:
+          type: string
+          nullable: true
+        level:
+          type: integer
+        seller_level:
+          type: integer
+    UserPrivate:
+      allOf:
+        - $ref: "#/components/schemas/UserPublic"
+        - type: object
+          required:
+            - email
+            - is_admin
+            - is_active
+            - total_spent
+            - balance
+          properties:
+            email:
+              type: string
+            is_admin:
+              type: boolean
+            is_active:
+              type: boolean
+            total_spent:
+              type: number
+            balance:
+              type: number
+    UserProfile:
+      allOf:
+        - $ref: "#/components/schemas/UserPublic"
+        - type: object
+          required:
+            - product_count
+            - sold_count
+            - rating
+            - buyer_rating
+          properties:
+            product_count:
+              type: integer
+            sold_count:
+              type: integer
+            rating:
+              $ref: "#/components/schemas/Rating"
+            buyer_rating:
+              $ref: "#/components/schemas/Rating"
+            email:
+              type: string
+              description: Present only when the caller is this user.
+            is_admin:
+              type: boolean
+              description: Present only when the caller is this user.
+            is_active:
+              type: boolean
+              description: Present only when the caller is this user.
+            total_spent:
+              type: number
+              description: Present only when the caller is this user.
+            balance:
+              type: number
+              description: Present only when the caller is this user.
+    UserAdmin:
+      type: object
+      required:
+        - id
+        - username
+        - email
+        - avatar_path
+        - created_at
+        - is_admin
+        - is_active
+        - total_spent
+        - level
+        - seller_level
+        - product_count
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+        avatar_path:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        is_admin:
+          type: boolean
+        is_active:
+          type: boolean
+        total_spent:
+          type: number
+        level:
+          type: integer
+        seller_level:
+          type: integer
+        product_count:
+          type: integer
+    AuthPayload:
+      type: object
+      required:
+        - user
+        - token
+        - token_type
+        - expires_in
+      properties:
+        user:
+          $ref: "#/components/schemas/UserPrivate"
+        token:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: Opaque bearer token; returned in plaintext only once.
+        token_type:
+          type: string
+          enum:
+            - Bearer
+        expires_in:
+          type: integer
+          description: Token lifetime in seconds (default 86400).
+    Review:
+      type: object
+      required:
+        - id
+        - order_id
+        - seller_id
+        - seller_name
+        - buyer_id
+        - buyer_name
+        - direction
+        - buyer_avatar_path
+        - product_title
+        - rating
+        - comment
+        - reply_text
+        - replied_at
+        - is_hidden
+        - created_at
+      properties:
+        id:
+          type: integer
+        order_id:
+          type: integer
+        seller_id:
+          type: integer
+        seller_name:
+          type: string
+          nullable: true
+        buyer_id:
+          type: integer
+        buyer_name:
+          type: string
+          nullable: true
+        direction:
+          type: string
+          enum:
+            - buyer_to_seller
+            - seller_to_buyer
+        buyer_avatar_path:
+          type: string
+          nullable: true
+        product_title:
+          type: string
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          nullable: true
+        reply_text:
+          type: string
+          nullable: true
+        replied_at:
+          type: string
+          nullable: true
+        is_hidden:
+          type: boolean
+        created_at:
+          type: string
+    SellerReviews:
+      type: object
+      required:
+        - rating
+        - items
+      properties:
+        rating:
+          $ref: "#/components/schemas/Rating"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Review"
+    Order:
+      type: object
+      required:
+        - id
+        - buyer_id
+        - buyer_name
+        - product_id
+        - title
+        - image_path
+        - seller_id
+        - seller_name
+        - quantity
+        - total_price
+        - platform_fee
+        - seller_income
+        - status
+        - escrow_status
+        - paid_at
+        - released_at
+        - refunded_at
+        - order_date
+        - reviewed
+        - review_rating
+      properties:
+        id:
+          type: integer
+        buyer_id:
+          type: integer
+        buyer_name:
+          type: string
+          nullable: true
+        product_id:
+          type: integer
+        title:
+          type: string
+        image_path:
+          type: string
+          nullable: true
+        seller_id:
+          type: integer
+        seller_name:
+          type: string
+          nullable: true
+        quantity:
+          type: integer
+        total_price:
+          type: number
+        platform_fee:
+          type: number
+        seller_income:
+          type: number
+        status:
+          type: string
+          enum:
+            - pending
+            - completed
+            - cancelled
+        escrow_status:
+          type: string
+          enum:
+            - unpaid
+            - held
+            - released
+            - refunded
+        paid_at:
+          type: string
+          nullable: true
+        released_at:
+          type: string
+          nullable: true
+        refunded_at:
+          type: string
+          nullable: true
+        order_date:
+          type: string
+        reviewed:
+          type: boolean
+        review_rating:
+          type: integer
+          nullable: true
+    CartItemView:
+      type: object
+      required:
+        - id
+        - product_id
+        - title
+        - price
+        - image_path
+        - category_name
+        - status
+        - quantity
+        - line_total
+        - available
+        - seller_id
+        - added_at
+      properties:
+        id:
+          type: integer
+        product_id:
+          type: integer
+        title:
+          type: string
+        price:
+          type: number
+        image_path:
+          type: string
+          nullable: true
+        category_name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - new
+            - used
+            - damaged
+        quantity:
+          type: integer
+        line_total:
+          type: number
+        available:
+          type: boolean
+        seller_id:
+          type: integer
+        added_at:
+          type: string
+    CartSummary:
+      type: object
+      required:
+        - items
+        - item_count
+        - quantity
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItemView"
+        item_count:
+          type: integer
+        quantity:
+          type: integer
+        total:
+          type: number
+    Category:
+      type: object
+      required:
+        - id
+        - name
+        - parent_id
+        - product_count
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        parent_id:
+          type: integer
+          nullable: true
+        product_count:
+          type: integer
+          nullable: true
+    Report:
+      type: object
+      required:
+        - id
+        - reporter_id
+        - reporter_name
+        - product_id
+        - product_title
+        - reason
+        - details
+        - status
+        - handled_by
+        - handler_name
+        - handled_at
+        - created_at
+      properties:
+        id:
+          type: integer
+        reporter_id:
+          type: integer
+        reporter_name:
+          type: string
+          nullable: true
+        product_id:
+          type: integer
+        product_title:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          enum:
+            - Prohibited item
+            - Counterfeit
+            - Scam or fraud
+            - Offensive content
+            - Wrong category
+            - Other
+        details:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - pending
+            - resolved
+            - dismissed
+        handled_by:
+          type: integer
+          nullable: true
+        handler_name:
+          type: string
+          nullable: true
+        handled_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+    ProductComment:
+      type: object
+      required:
+        - id
+        - product_id
+        - user_id
+        - parent_id
+        - body
+        - user_name
+        - user_avatar_path
+        - product_title
+        - is_hidden
+        - created_at
+      properties:
+        id:
+          type: integer
+        product_id:
+          type: integer
+        user_id:
+          type: integer
+        parent_id:
+          type: integer
+          nullable: true
+        body:
+          type: string
+        user_name:
+          type: string
+          nullable: true
+        user_avatar_path:
+          type: string
+          nullable: true
+        product_title:
+          type: string
+          nullable: true
+        is_hidden:
+          type: boolean
+        created_at:
+          type: string
+        replies:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductComment"
+          description: Replies to a top-level comment (returned by the comment listing).
+    ProfileComment:
+      type: object
+      required:
+        - id
+        - profile_user_id
+        - author_id
+        - author_name
+        - author_avatar_path
+        - profile_name
+        - body
+        - is_hidden
+        - created_at
+      properties:
+        id:
+          type: integer
+        profile_user_id:
+          type: integer
+        author_id:
+          type: integer
+        author_name:
+          type: string
+          nullable: true
+        author_avatar_path:
+          type: string
+          nullable: true
+        profile_name:
+          type: string
+          nullable: true
+        body:
+          type: string
+        is_hidden:
+          type: boolean
+        created_at:
+          type: string
+    Stats:
+      type: object
+      required:
+        - products_total
+        - products_available
+        - products_sold
+        - users_total
+        - categories_total
+        - orders_total
+      properties:
+        products_total:
+          type: integer
+        products_available:
+          type: integer
+        products_sold:
+          type: integer
+        users_total:
+          type: integer
+        categories_total:
+          type: integer
+        orders_total:
+          type: integer
+    Health:
+      type: object
+      required:
+        - status
+        - php
+        - database
+        - time
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+        php:
+          type: string
+        database:
+          type: string
+        time:
+          type: string
+    EbayPrice:
+      type: object
+      required:
+        - min
+        - max
+        - currency
+        - url
+        - min_hkd
+        - max_hkd
+      properties:
+        min:
+          type: number
+        max:
+          type: number
+        currency:
+          type: string
+        url:
+          type: string
+          format: uri
+        min_hkd:
+          type: number
+        max_hkd:
+          type: number
+    IdData:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+    MessageData:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+    CartAddData:
+      type: object
+      required:
+        - id
+        - quantity
+        - created
+      properties:
+        id:
+          type: integer
+        quantity:
+          type: integer
+        created:
+          type: boolean
+    CheckoutData:
+      type: object
+      required:
+        - orders
+        - total
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        total:
+          type: number
+    ResetCodeData:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+    RawMessage:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - email
+        - password
+        - password_confirmation
+      properties:
+        username:
+          type: string
+          minLength: 2
+          maxLength: 50
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+          maxLength: 72
+        password_confirmation:
+          type: string
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    ForgotPasswordRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+    ResetPasswordRequest:
+      type: object
+      required:
+        - email
+        - code
+        - new_password
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+          description: Six-digit reset code.
+        new_password:
+          type: string
+          minLength: 6
+          maxLength: 72
+    UpdateAccountRequest:
+      type: object
+      minProperties: 1
+      description: At least one of username, email, bio or meetup_address must be supplied. current_password is required when
+        changing email.
+      properties:
+        username:
+          type: string
+          minLength: 2
+          maxLength: 50
+        email:
+          type: string
+          format: email
+        bio:
+          type: string
+          minLength: 0
+          maxLength: 255
+        meetup_address:
+          type: string
+          minLength: 0
+          maxLength: 255
+        current_password:
+          type: string
+          description: Required only when changing email.
+    ChangePasswordRequest:
+      type: object
+      required:
+        - current_password
+        - password
+        - password_confirmation
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+          maxLength: 72
+        password:
+          type: string
+          minLength: 6
+          maxLength: 72
+        password_confirmation:
+          type: string
+    AvatarUploadRequest:
+      type: object
+      required:
+        - avatar
+      properties:
+        avatar:
+          type: string
+          format: binary
+    CreateProductRequest:
+      type: object
+      required:
+        - title
+        - price
+        - status
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 100
+        price:
+          type: number
+          minimum: 0.01
+          maximum: 99999999.99
+        status:
+          type: string
+          enum:
+            - new
+            - used
+            - damaged
+        category_id:
+          type: integer
+          minimum: 1
+          nullable: true
+        description:
+          type: string
+          maxLength: 5000
+        image_path:
+          type: string
+          description: External image URL when no image file is uploaded.
+    CreateProductForm:
+      allOf:
+        - $ref: "#/components/schemas/CreateProductRequest"
+        - type: object
+          properties:
+            image:
+              type: string
+              format: binary
+              description: Optional uploaded listing image.
+    UpdateProductRequest:
+      type: object
+      description: At least one field or an image file must be supplied. An empty update is rejected.
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 100
+        price:
+          type: number
+          minimum: 0.01
+          maximum: 99999999.99
+        status:
+          type: string
+          enum:
+            - new
+            - used
+            - damaged
+        category_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Send null or an empty string to clear the category.
+        description:
+          type: string
+          maxLength: 5000
+    UpdateProductForm:
+      allOf:
+        - $ref: "#/components/schemas/UpdateProductRequest"
+        - type: object
+          properties:
+            image:
+              type: string
+              format: binary
+              description: Optional replacement image.
+    AddCartItemRequest:
+      type: object
+      required:
+        - product_id
+      properties:
+        product_id:
+          type: integer
+          minimum: 1
+    CreateOrderRequest:
+      type: object
+      properties:
+        cart_ids:
+          type: array
+          items:
+            type: integer
+          description: Cart item ids to check out; when omitted the whole cart is checked out.
+    UpdateOrderStatusRequest:
+      type: object
+      required:
+        - status
+      description: Buyer or seller. Only cancellation of an unpaid pending order is supported; completed orders are released
+        by the buyer or an admin.
+      properties:
+        status:
+          type: string
+          enum:
+            - pending
+            - completed
+            - cancelled
+    CreateReviewRequest:
+      type: object
+      required:
+        - rating
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          maxLength: 1000
+    ReplyReviewRequest:
+      type: object
+      required:
+        - reply
+      properties:
+        reply:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    WithdrawRequest:
+      type: object
+      required:
+        - amount
+      properties:
+        amount:
+          type: number
+          minimum: 0.01
+          maximum: 99999999.99
+    ReportProductRequest:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          enum:
+            - Prohibited item
+            - Counterfeit
+            - Scam or fraud
+            - Offensive content
+            - Wrong category
+            - Other
+        details:
+          type: string
+          maxLength: 1000
+    CreateProductCommentRequest:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        parent_id:
+          type: integer
+          minimum: 1
+    CreateProfileCommentRequest:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    AdminUpdateUserRequest:
+      type: object
+      minProperties: 1
+      properties:
+        is_admin:
+          type: boolean
+        is_active:
+          type: boolean
+        level:
+          type: integer
+          minimum: 1
+          maximum: 6
+        seller_level:
+          type: integer
+          minimum: 1
+          maximum: 6
+    HiddenFlagRequest:
+      type: object
+      required:
+        - is_hidden
+      properties:
+        is_hidden:
+          type: boolean
+    AdminUpdateReportRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - resolved
+            - dismissed
+    AuthTokenEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/AuthPayload"
+    UserPrivateEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/UserPrivate"
+    UserPrivateOrNullEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/UserPrivate"
+    UserProfileEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/UserProfile"
+    HealthEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Health"
+    StatsEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Stats"
+    CategoryListEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Category"
+    ProductEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Product"
+    ProductDetailEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/ProductDetail"
+    ProductCollectionEnvelope:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        meta:
+          type: object
+          required:
+            - pagination
+          properties:
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+    ProductAdminEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/ProductAdmin"
+    ProductAdminCollectionEnvelope:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductAdmin"
+        meta:
+          type: object
+          required:
+            - pagination
+          properties:
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+    OrderEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Order"
+    OrderListEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+    OrderCollectionEnvelope:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        meta:
+          type: object
+          required:
+            - pagination
+          properties:
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+    ReviewEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Review"
+    ReviewCollectionEnvelope:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Review"
+        meta:
+          type: object
+          required:
+            - pagination
+          properties:
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+    SellerReviewsEnvelope:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          $ref: "#/components/schemas/SellerReviews"
+        meta:
+          type: object
+          required:
+            - pagination
+          properties:
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+    ProductCommentEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/ProductComment"
+    ProductCommentCollectionEnvelope:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductComment"
+        meta:
+          type: object
+          required:
+            - pagination
+          properties:
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+    ProfileCommentEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/ProfileComment"
+    ProfileCommentCollectionEnvelope:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileComment"
+        meta:
+          type: object
+          required:
+            - pagination
+          properties:
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+    CartEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/CartSummary"
+    CartAddEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/CartAddData"
+    CheckoutEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/CheckoutData"
+    ReportEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Report"
+    ReportCollectionEnvelope:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
+        meta:
+          type: object
+          required:
+            - pagination
+          properties:
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+    UserAdminEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/UserAdmin"
+    UserAdminCollectionEnvelope:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserAdmin"
+        meta:
+          type: object
+          required:
+            - pagination
+          properties:
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+    IdEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/IdData"
+    MessageEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/MessageData"
+    EbayPriceEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/EbayPrice"
+    ResetCodeEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/ResetCodeData"
+    ForgotPasswordResponse:
+      oneOf:
+        - $ref: "#/components/schemas/ResetCodeEnvelope"
+        - $ref: "#/components/schemas/RawMessage"
+      description: When the account exists, data.code contains the reset code. For an unknown email the legacy handler returns
+        a bare message object.
+  responses:
+    BadRequest:
+      description: Bad request (400). The error code is usually bad_request.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ValidationFailed:
+      description: Validation failed (422). The error code is validation_failed and details maps fields to messages.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Bearer authentication failed (401). The code is missing_token, invalid_token or token_expired.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            missingToken:
+              value:
+                error:
+                  code: missing_token
+                  message: Authentication required
+            invalidToken:
+              value:
+                error:
+                  code: invalid_token
+                  message: Invalid or expired token
+            tokenExpired:
+              value:
+                error:
+                  code: token_expired
+                  message: Token has expired
+    InvalidCredentials:
+      description: Email/password pair is wrong (401, code invalid_credentials).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    AccountDisabled:
+      description: The account is disabled (403, code account_disabled).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: "Forbidden (403): the token is valid but the role or ownership check failed."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Resource not found (404, code not_found).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: State conflict (409, code conflict), such as an already-sold product or duplicate report.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

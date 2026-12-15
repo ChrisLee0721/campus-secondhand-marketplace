@@ -93,13 +93,31 @@ Server/
 │   ├── DEMO_VIDEO_SCRIPT.md    3-minute recording plan
 │   └── STUDENT_ID_AND_BRIEF_CHECKLIST.md
 ├── scripts/
-│   └── prepare_demo.sh         reset DB to the screenshot/demo state
+│   ├── prepare_demo.sh         reset DB to the screenshot/demo state
+│   └── deploy_ubuntu_apache.sh one-command Ubuntu Server + Apache deployment
 ├── tests/
 │   └── api_test.sh             end-to-end tests (auth / account / listings / cart / checkout / cancel / reviews / comments / admin)
 └── setup.sh                    one-shot WSL deploy / reset
 ```
 
 ---
+
+## Fresh Ubuntu Server + Apache (one command)
+
+Tested on Ubuntu 24.04 LTS with Apache 2.4, PHP 8.3 and MariaDB 10.11. Run from the project root:
+
+```bash
+sudo bash scripts/deploy_ubuntu_apache.sh
+# optional: drop and re-import the demo database
+sudo bash scripts/deploy_ubuntu_apache.sh --reset-db
+```
+
+The script installs Apache, PHP, MariaDB and Composer, creates an Apache vhost, copies the checkout to `/var/www/campus-market`, writes `config/config.local.php`, imports `database/online_marketplace_export.sql`, fixes upload permissions and checks `/health`.
+
+- Existing non-empty databases are kept unless `--reset-db` is supplied.
+- The demo password is `123456`; override it with `MYSQL_ROOT_PW=...` (or `DB_PASSWORD=...`) for a real server.
+- Other overrides: `APP_DIR`, `DB_NAME`, `VHOST_NAME`, `SERVER_NAME`.
+- For a custom or non-Ubuntu server, use the manual Production Deployment section below.
 
 ## Quick Start (WSL)
 
@@ -477,6 +495,8 @@ at 1. That is a trade-off of the original design, kept as is.
 ---
 
 ## Production Deployment (Apache)
+
+For a fresh Ubuntu 24.04 server, the one-command script above performs all of these steps. The manual steps below are for custom setups.
 
 1. Point `public/` at the DocumentRoot, enable `mod_rewrite`, `mod_headers` and `CGIPassAuth` (so Apache
    passes the `Authorization` header to PHP — `public/.htaccess` already sets `CGIPassAuth On`)
